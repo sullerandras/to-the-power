@@ -1,0 +1,101 @@
+/* All jokers, as data. To add one, add an entry (and optionally assets/jokers/<id>.svg).
+
+   fx: list of { on, if, do }
+     on:  play         before cards score
+          card         for each scoring card (each retrigger too)
+          retriggered  each time a card is retriggered
+          held         for each card left in hand
+          hand         after all cards
+          retrigger    asks "how many extra times?"  do: { times }
+          discard      cards were discarded
+          boss         boss beaten
+     if:  see CONDITIONS in core.js; use test: x => ... for anything unusual
+     do:  chips, mult, xmult, exp, money, grow (adds to the joker's own stored value v)
+          Each can be a number, 'v' (the stored value) or a function of x.
+   v:     starting stored value.   {v} in the text shows the current one.
+   mods:  passive rules: handSize, plays, discards, reroll, four, allScore, interestMax      */
+(function (BX) {
+  'use strict';
+  const [SPADE, HEART, CLUB, DIAMOND] = [0, 1, 2, 3];
+  const FACES = [11, 12, 13];
+  const kinds = c => Object.keys(c.up).filter(k => c.up[k]).length;
+
+  BX.RARITIES = {
+    common: { name: 'Common', cost: 5, weight: 62 },
+    uncommon: { name: 'Uncommon', cost: 7, weight: 27 },
+    rare: { name: 'Rare', cost: 10, weight: 9.5 },
+    legendary: { name: 'Legendary', cost: 18, weight: 1.5 },
+  };
+
+  const suitJoker = (id, name, suit) => ({
+    id, name, text: `Each scoring ${BX.SUITS[suit]} gives +3 mult`, fx: [{ on: 'card', if: { suit }, do: { mult: 3 } }],
+  });
+
+  const common = [
+    { id: 'clown', name: 'Class Clown', text: '+5 mult', fx: [{ on: 'hand', do: { mult: 5 } }] },
+    { id: 'pebble', name: 'Pet Rock', text: '+45 chips', fx: [{ on: 'hand', do: { chips: 45 } }] },
+    suitJoker('gravedigger', 'Gravedigger', SPADE),
+    suitJoker('heartthrob', 'Heartthrob', HEART),
+    suitJoker('gardener', 'Gardener', CLUB),
+    suitJoker('jeweller', 'Jeweller', DIAMOND),
+    { id: 'twins', name: 'Twin Act', text: '+8 mult if the hand contains a pair', fx: [{ on: 'hand', if: { has: 'pair' }, do: { mult: 8 } }] },
+    { id: 'triplets', name: 'Triplets', text: '+14 mult if the hand contains three of a kind', fx: [{ on: 'hand', if: { has: 'three' }, do: { mult: 14 } }] },
+    { id: 'ladder', name: 'Ladder', text: '+110 chips if the hand contains a straight', fx: [{ on: 'hand', if: { has: 'straight' }, do: { chips: 110 } }] },
+    { id: 'painter', name: 'House Painter', text: '+12 mult if the hand contains a flush', fx: [{ on: 'hand', if: { has: 'flush' }, do: { mult: 12 } }] },
+    { id: 'paparazzo', name: 'Paparazzo', text: 'Each scoring face card gives +30 chips', fx: [{ on: 'card', if: { rank: FACES }, do: { chips: 30 } }] },
+    { id: 'level', name: 'Level-Headed', text: 'Each scoring 2, 4, 6, 8 or 10 gives +4 mult', fx: [{ on: 'card', if: { rank: [2, 4, 6, 8, 10] }, do: { mult: 4 } }] },
+    { id: 'oddball', name: 'Oddball', text: 'Each scoring A, 3, 5, 7 or 9 gives +30 chips', fx: [{ on: 'card', if: { rank: [14, 3, 5, 7, 9] }, do: { chips: 30 } }] },
+    { id: 'minimalist', name: 'Minimalist', text: '+18 mult if you play 3 cards or fewer', fx: [{ on: 'hand', if: { maxCards: 3 }, do: { mult: 18 } }] },
+    { id: 'hoarder', name: 'Hoarder', text: '+30 chips for each discard left', fx: [{ on: 'hand', do: { chips: x => 30 * x.S.discards } }] },
+    { id: 'breath', name: 'Last Breath', text: '+15 mult when no discards are left', fx: [{ on: 'hand', if: { noDiscards: true }, do: { mult: 15 } }] },
+    { id: 'piggy', name: 'Piggy Bank', text: 'Earn $4 for each boss beaten', fx: [{ on: 'boss', do: { money: 4 } }] },
+    { id: 'tips', name: 'Tip Jar', text: 'Each scoring face card has a 1 in 2 chance to give $1', fx: [{ on: 'card', if: { rank: FACES, chance: 0.5 }, do: { money: 1 } }] },
+    { id: 'recycler', name: 'Recycler', text: '+1 discard for each boss', mods: { discards: 1 } },
+    { id: 'crowd', name: 'Crowd Pleaser', text: '+3 mult for each joker you have', fx: [{ on: 'hand', do: { mult: x => 3 * x.S.jokers.length } }] },
+  ];
+
+  const uncommon = [
+    { id: 'echo', name: 'Echo', text: 'Retrigger the first scoring card 2 times', fx: [{ on: 'retrigger', if: { first: true }, do: { times: 2 } }] },
+    { id: 'smallfry', name: 'Small Fry', text: 'Retrigger each scoring 2, 3, 4 or 5', fx: [{ on: 'retrigger', if: { rank: [2, 3, 4, 5] }, do: { times: 1 } }] },
+    { id: 'encore', name: 'Encore', text: 'Retrigger every scoring card on your last play', fx: [{ on: 'retrigger', if: { lastPlay: true }, do: { times: 1 } }] },
+    { id: 'pockets', name: 'Deep Pockets', text: '+1 hand size', mods: { handSize: 1 } },
+    { id: 'workhorse', name: 'Workhorse', text: '+1 play for each boss', mods: { plays: 1 } },
+    { id: 'snowball', name: 'Snowball', text: 'Gains +1 mult for each hand played (now +{v})', v: 0, fx: [{ on: 'play', do: { grow: 1 } }, { on: 'hand', do: { mult: 'v' } }] },
+    { id: 'mason', name: 'Stonemason', text: 'Gains +2 chips for each card scored (now +{v})', v: 0, fx: [{ on: 'card', do: { grow: 2 } }, { on: 'hand', do: { chips: 'v' } }] },
+    { id: 'shark', name: 'Loan Shark', text: '+2 mult for every $5 you have', fx: [{ on: 'hand', do: { mult: x => 2 * Math.max(0, Math.floor(x.S.money / 5)) } }] },
+    { id: 'blacktie', name: 'Black Tie', text: '×2 mult if every played card is ♠ or ♣', fx: [{ on: 'hand', if: { allSuits: [SPADE, CLUB] }, do: { xmult: 2 } }] },
+    { id: 'redcarpet', name: 'Red Carpet', text: '×2 mult if every played card is ♥ or ♦', fx: [{ on: 'hand', if: { allSuits: [HEART, DIAMOND] }, do: { xmult: 2 } }] },
+    { id: 'shortcut', name: 'Shortcut', text: 'Straights and flushes need only 4 cards', mods: { four: true } },
+    { id: 'everyone', name: 'Group Photo', text: 'Every played card scores', mods: { allScore: true } },
+    { id: 'student', name: 'Star Student', text: '+2 mult for each level of the played hand', fx: [{ on: 'hand', do: { mult: x => 2 * x.lv } }] },
+    { id: 'coupon', name: 'Coupon Clipper', text: 'Shop rerolls cost $2 less', mods: { reroll: -2 } },
+    { id: 'spring', name: 'Spring Cleaner', text: 'Gains +1 mult for every 2 cards discarded (now +{v})', v: 0, fx: [{ on: 'discard', do: { grow: x => x.count / 2 } }, { on: 'hand', do: { mult: 'v' } }] },
+  ];
+
+  const rare = [
+    { id: 'bond', name: 'Pair Bond', text: '×2 mult if the hand contains a pair', fx: [{ on: 'hand', if: { has: 'pair' }, do: { xmult: 2 } }] },
+    { id: 'throttle', name: 'Full Throttle', text: '×3 mult if the hand contains a straight', fx: [{ on: 'hand', if: { has: 'straight' }, do: { xmult: 3 } }] },
+    { id: 'monochrome', name: 'Monochrome', text: '×2.5 mult if the hand contains a flush', fx: [{ on: 'hand', if: { has: 'flush' }, do: { xmult: 2.5 } }] },
+    { id: 'mirror', name: 'Mirror', text: 'Copies the scoring effects of the joker to its right', copyRight: true },
+    { id: 'guard', name: "Queen's Guard", text: 'Each Queen left in your hand gives ×1.5 mult', fx: [{ on: 'held', if: { rank: [12] }, do: { xmult: 1.5 } }] },
+    { id: 'kaleidoscope', name: 'Kaleidoscope', text: 'Each scoring card gives ×1.2 mult per different kind of upgrade on it', fx: [{ on: 'card', do: { xmult: x => 1.2 ** kinds(x.card) } }] },
+    { id: 'intern', name: 'Power Intern', text: '+0.1 exp', fx: [{ on: 'hand', do: { exp: 0.1 } }] },
+    { id: 'pilot', name: 'Ace Pilot', text: 'Each scoring Ace gives +0.04 exp', fx: [{ on: 'card', if: { rank: [14] }, do: { exp: 0.04 } }] },
+    { id: 'slowburn', name: 'Slow Burn', text: 'Gains +0.02 exp for each boss beaten (now +{v})', v: 0.04, fx: [{ on: 'boss', do: { grow: 0.02 } }, { on: 'hand', do: { exp: 'v' } }] },
+    { id: 'finale', name: 'Grand Finale', text: '+0.25 exp on your last play', fx: [{ on: 'hand', if: { lastPlay: true }, do: { exp: 0.25 } }] },
+    { id: 'purist', name: 'Purist', text: '+0.15 exp if 5 cards score', fx: [{ on: 'hand', if: { minScoring: 5 }, do: { exp: 0.15 } }] },
+  ];
+
+  const legendary = [
+    { id: 'theorem', name: 'The Theorem', text: '+0.3 exp', fx: [{ on: 'hand', do: { exp: 0.3 } }] },
+    { id: 'ouroboros', name: 'Ouroboros', text: 'Gains +0.005 exp each time a card is retriggered (now +{v})', v: 0.1, fx: [{ on: 'retriggered', do: { grow: 0.005 } }, { on: 'hand', do: { exp: 'v' } }] },
+    { id: 'infinity', name: 'Infinity', text: 'Gains +0.05 exp when a boss is beaten in one play (now +{v})', v: 0.1, fx: [{ on: 'boss', if: { test: x => x.S.playsUsed === 1 }, do: { grow: 0.05 } }, { on: 'hand', do: { exp: 'v' } }] },
+    { id: 'professor', name: 'The Professor', text: '+0.1 exp, and +0.02 more for each level of the played hand', fx: [{ on: 'hand', do: { exp: x => 0.1 + 0.02 * x.lv } }] },
+    { id: 'polymath', name: 'Polymath', text: 'Each scoring card with 2 or more kinds of upgrade gives +0.08 exp', fx: [{ on: 'card', if: { test: x => kinds(x.card) >= 2 }, do: { exp: 0.08 } }] },
+  ];
+
+  BX.JOKERS = Object.entries({ common, uncommon, rare, legendary })
+    .flatMap(([rarity, list]) => list.map(j => ({ ...j, rarity, cost: j.cost || BX.RARITIES[rarity].cost })));
+  BX.JOKERS_BY_ID = Object.fromEntries(BX.JOKERS.map(j => [j.id, j]));
+  BX.jokerText = (def, v) => def.text.replace('{v}', BX.num(v === undefined ? def.v || 0 : v));
+})(globalThis.BX = globalThis.BX || {});

@@ -1,0 +1,191 @@
+// The run: bosses, dealing, money and shop. State is plain JSON. No display code here.
+(function (BX) {
+  'use strict';
+  const { RULES, B } = BX;
+
+  BX.newRun = (seed = Math.floor(Math.random() * 2 ** 31)) => {
+    const S = {
+      version: 1, seed, rng: seed, nextId: 1, phase: 'play', money: RULES.startMoney,
+      deck: [], draw: [], hand: [], jokers: [], hands: {}, log: [], recent: [], sort: 'rank',
+    };
+    for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) S.deck.push({ id: S.nextId++, r, s, up: {} });
+    Object.keys(BX.HANDS).forEach(t => { S.hands[t] = { lv: 1, played: 0 }; });
+    S.next = chooseBoss(S, 1);
+    BX.startBoss(S);
+    return S;
+  };
+
+  function chooseBoss(S, n) {
+    const id = BX.pick(S, BX.BOSSES.filter(b => (b.from || 1) <= n && !S.recent.includes(b.id))).id;
+    S.recent = [...S.recent, id].slice(-5);
+    return { n, id };
+  }
+
+  BX.card = (S, id) => S.deck.find(c => c.id === id);
+  BX.cards = (S, ids) => ids.map(id => BX.card(S, id));
+
+  BX.startBoss = S => {
+    S.boss = S.next; S.next = null; S.phase = 'play';
+    const m = BX.mods(S);
+    S.target = BX.target(S.boss.n, S.boss.id);
+    S.score = B.of(0);
+    S.plays = Math.max(1, RULES.plays + (m.plays || 0));
+    S.discards = Math.max(0, RULES.discards + (m.discards || 0));
+    S.playsUsed = 0; S.usedTypes = []; S.hand = [];
+    S.draw = BX.shuffle(S, S.deck.map(c => c.id));
+    S.log.push({ n: S.boss.n, id: S.boss.id, target: S.target, score: S.score, state: 'now', hands: [] });
+    refill(S);
+  };
+
+  function refill(S) {
+    const size = Math.max(1, RULES.handSize + (BX.mods(S).handSize || 0));
+    while (S.hand.length < size && S.draw.length) S.hand.push(S.draw.pop());
+    BX.sortHand(S);
+  }
+  BX.sortHand = (S, by = S.sort) => {
+    S.sort = by;
+    if (by === 'manual') return;
+    const key = by === 'suit' ? c => c.s * -100 + c.r : c => c.r * 10 - c.s;
+    S.hand = BX.cards(S, S.hand).sort((a, b) => key(b) - key(a)).map(c => c.id);
+  };
+
+  /* Reason the selection can't be played, or null. */
+  BX.playProblem = (S, ids) => {
+    if (S.phase !== 'play') return 'Not now';
+    if (!ids.length) return 'Select 1 to 5 cards';
+    if (ids.length > RULES.maxSelect) return 'Select at most 5 cards';
+    if (BX.boss(S).needFive && ids.length < Math.min(5, S.hand.length)) return 'This boss needs 5 cards';
+    return null;
+  };
+
+  BX.play = (S, ids) => {
+    if (BX.playProblem(S, ids)) return null;
+    ids = S.hand.filter(id => ids.includes(id));
+    const played = BX.cards(S, ids), held = BX.cards(S, S.hand.filter(id => !ids.includes(id)));
+    const boss = BX.boss(S);
+    S.plays--; S.playsUsed++;
+    if (boss.toll) S.money = Math.max(0, S.money - boss.toll * played.length);
+    const res = BX.scoreHand(S, played, held);
+    S.money += res.money;
+    S.usedTypes.push(res.type);
+    S.hands[res.type].played++;
+    S.score = B.add(S.score, res.score);
+    const entry = S.log[S.log.length - 1];
+    entry.score = S.score;
+    entry.hands.push({
+      type: res.type, lv: res.lv, cards: played.map(BX.cardName), chips: res.chips, mult: res.mult, exp: res.exp, score: res.score, steps: res.steps,
+    });
+
+    S.hand = held.map(c => c.id);
+    if (B.cmp(S.score, S.target) >= 0) {
+      entry.state = 'won';
+      win(S);
+    } else {
+      if (boss.drop) BX.shuffle(S, S.hand.slice()).slice(0, boss.drop).forEach(id => { S.hand = S.hand.filter(h => h !== id); });
+      refill(S);
+      if (!S.plays || !S.hand.length) { entry.state = 'lost'; S.phase = 'over'; }
+    }
+    return res;
+  };
+
+  BX.discard = (S, ids) => {
+    if (S.phase !== 'play' || !S.discards || !ids.length || ids.length > RULES.maxSelect) return false;
+    S.discards--;
+    S.hand = S.hand.filter(id => !ids.includes(id));
+    BX.fire(S, 'discard', { count: ids.length });
+    refill(S);
+    return true;
+  };
+
+  function win(S) {
+    const lines = [{ name: `Boss ${S.boss.n} beaten`, money: RULES.reward + Math.floor(S.boss.n / RULES.rewardEvery) }];
+    if (S.plays) lines.push({ name: `Plays left: ${S.plays}`, money: S.plays });
+    const interest = Math.min(RULES.interestMax, Math.floor(S.money / RULES.interestPer));
+    if (interest) lines.push({ name: `Interest ($1 per $${RULES.interestPer}, up to $${RULES.interestMax})`, money: interest });
+    lines.forEach(l => { S.money += l.money; });
+    lines.push(...BX.fire(S, 'boss'));
+    S.reward = lines;
+    S.phase = 'won';
+  }
+
+  BX.enterShop = S => {
+    if (S.phase !== 'won') return;
+    S.phase = 'shop'; S.rerolls = 0; S.hand = [];
+    S.next = chooseBoss(S, S.boss.n + 1);
+    stock(S);
+  };
+  function stock(S) {
+    const owned = new Set(S.jokers.map(j => j.id)), shop = [];
+    for (let i = 0; i < 3; i++) {
+      const rarity = BX.pickWeighted(S, Object.keys(BX.RARITIES), r => BX.RARITIES[r].weight);
+      const pool = BX.JOKERS.filter(j => j.rarity === rarity && !owned.has(j.id));
+      if (!pool.length) continue;
+      const j = BX.pick(S, pool);
+      owned.add(j.id);
+      shop.push({ t: 'joker', id: j.id, cost: j.cost });
+    }
+    // Hands you actually play turn up more often, so a level 10 is a realistic goal.
+    const types = Object.keys(BX.HANDS).filter(t => S.hands[t].played || !['flushFive', 'flushHouse', 'five'].includes(t));
+    for (let i = 0; i < 3; i++) {
+      const taken = shop.filter(o => o.t === 'level').map(o => o.id);
+      const id = BX.pickWeighted(S, types.filter(t => !taken.includes(t)), t => 1 + Math.min(8, S.hands[t].played * 0.7));
+      const levels = BX.rnd(S) < RULES.packChance ? RULES.packLevels : 1;
+      shop.push({ t: 'level', id, levels, cost: levels > 1 ? RULES.packCost : RULES.levelCost });
+    }
+    for (let i = 0; i < 3; i++) {
+      const taken = shop.filter(o => o.t === 'up').map(o => o.id);
+      const u = BX.pickWeighted(S, BX.UPGRADES.filter(x => !taken.includes(x.id)), x => x.weight);
+      shop.push({ t: 'up', id: u.id, cost: u.cost });
+    }
+    S.shop = shop;
+  }
+
+  BX.rerollCost = S => Math.max(0, RULES.reroll + S.rerolls + (BX.mods(S).reroll || 0));
+  BX.reroll = S => {
+    const cost = BX.rerollCost(S);
+    if (S.phase !== 'shop' || S.money < cost) return false;
+    S.money -= cost; S.rerolls++;
+    stock(S);
+    return true;
+  };
+
+  BX.buyProblem = (S, i) => {
+    const o = S.shop[i];
+    if (!o || o.sold) return 'Sold';
+    if (S.money < o.cost) return 'Not enough money';
+    if (o.t === 'joker' && S.jokers.length >= RULES.jokerSlots) return 'No free joker slot';
+    if (o.id === 'remove' && S.deck.length < RULES.minDeck + BX.UPGRADES_BY_ID.remove.pick) return 'Deck too small';
+    return null;
+  };
+  BX.buy = (S, i, cardIds = []) => {
+    if (S.phase !== 'shop' || BX.buyProblem(S, i)) return false;
+    const o = S.shop[i];
+    if (o.t === 'up') {
+      const u = BX.UPGRADES_BY_ID[o.id];
+      if (!cardIds.length || cardIds.length > u.pick) return false;
+      BX.cards(S, cardIds).forEach(c => u.apply(c, S));
+    } else if (o.t === 'level') {
+      S.hands[o.id].lv += o.levels;
+    } else {
+      const def = BX.joker(o.id);
+      S.jokers.push({ uid: 'j' + S.nextId++, id: o.id, v: def.v || 0 });
+    }
+    S.money -= o.cost; o.sold = true;
+    return true;
+  };
+
+  BX.sellPrice = inst => Math.floor(BX.joker(inst.id).cost / 2);
+  BX.sell = (S, uid) => {
+    const inst = S.jokers.find(j => j.uid === uid);
+    if (!inst || S.phase === 'over') return;
+    S.money += BX.sellPrice(inst);
+    S.jokers = S.jokers.filter(j => j !== inst);
+  };
+  /* Moves an item (joker uid or card id) to another one's place. */
+  BX.move = (list, from, to) => {
+    const a = list.slice(), [x] = a.splice(from, 1);
+    a.splice(to, 0, x);
+    return a;
+  };
+  BX.nextBoss = S => { if (S.phase === 'shop') BX.startBoss(S); };
+})(globalThis.BX = globalThis.BX || {});

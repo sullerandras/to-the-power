@@ -1,0 +1,73 @@
+// Bosses and card upgrades, as data.
+(function (BX) {
+  'use strict';
+
+  /* Bosses. from: earliest boss number it can appear at.
+     debuff {suit|ranks}, mods (as jokers), halve, exp, muteFirst, noRepeat, needFive, toll, drop, target (multiplier) */
+  BX.BOSSES = [
+    { id: 'thorn', name: 'The Thorn', text: '♥ cards are disabled when scored', debuff: { suit: 1 } },
+    { id: 'rust', name: 'The Rust', text: '♦ cards are disabled when scored', debuff: { suit: 3 } },
+    { id: 'frost', name: 'The Frost', text: '♣ cards are disabled when scored', debuff: { suit: 2 } },
+    { id: 'eclipse', name: 'The Eclipse', text: '♠ cards are disabled when scored', debuff: { suit: 0 } },
+    { id: 'toll', name: 'The Tollkeeper', text: 'Lose $1 for each card played', toll: 1 },
+    { id: 'thief', name: 'The Pickpocket', text: 'Discards 2 random cards from your hand after each play', drop: 2 },
+    { id: 'wall', name: 'The Wall', text: 'Target is 1.6 times higher', target: 1.6 },
+    { id: 'mask', name: 'The Mask', text: 'Face cards are disabled when scored', debuff: { ranks: [11, 12, 13] }, from: 2 },
+    { id: 'giant', name: 'The Giant', text: '2, 3, 4 and 5 are disabled when scored', debuff: { ranks: [2, 3, 4, 5] }, from: 2 },
+    { id: 'vise', name: 'The Vise', text: '−1 hand size', mods: { handSize: -1 }, from: 3 },
+    { id: 'desert', name: 'The Desert', text: 'No discards', mods: { discards: -99 }, from: 3 },
+    { id: 'clock', name: 'The Clock', text: '−1 play', mods: { plays: -1 }, from: 3 },
+    { id: 'judge', name: 'The Judge', text: 'You must play 5 cards', needFive: true, from: 3 },
+    { id: 'parrot', name: 'The Parrot', text: 'Repeating a hand type scores 0', noRepeat: true, from: 5 },
+    { id: 'axe', name: 'The Axe', text: 'Base chips and mult are halved', halve: true, from: 4 },
+    { id: 'hush', name: 'The Hush', text: 'Your leftmost joker is disabled', muteFirst: true, from: 5 },
+    { id: 'leveller', name: 'The Leveller', text: '−0.1 exp', exp: -0.1, from: 6 },
+  ];
+  BX.BOSSES_BY_ID = Object.fromEntries(BX.BOSSES.map(b => [b.id, b]));
+
+  // A steady climb whose slope keeps growing, because exp compounds. See RULES.target.
+  BX.target = (n, bossId) => {
+    const [start, slope, curve, late, growth] = BX.RULES.target, k = n - 1;
+    const l = start + slope * k + curve * k * k + late * (growth ** k - 1);
+    const t = BX.B.mul(BX.B.fromLog(l), BX.BOSSES_BY_ID[bossId].target || 1);
+    if (t.e) return t;
+    const unit = 10 ** Math.max(1, Math.floor(Math.log10(t.m)) - 1);
+    return { m: Math.round(t.m / unit) * unit, e: 0 };
+  };
+
+  /* Card upgrades. All of them stack, on any card, any number of times.
+     pick: how many cards you may choose.  apply(card, S) changes one card. */
+  const add = (k, n) => c => { c.up[k] = Math.round(((c.up[k] || 0) + n) * 1e4) / 1e4; };
+  const times = (k, n) => c => { c.up[k] = (c.up[k] || 1) * n; };
+  BX.UPGRADES = [
+    { id: 'chips', icon: '+30', kind: 'chips', name: 'Chip Stamp', text: '+30 chips when scored', pick: 2, cost: 3, weight: 10, apply: add('chips', 30) },
+    { id: 'mult', icon: '+4', kind: 'mult', name: 'Mult Stamp', text: '+4 mult when scored', pick: 2, cost: 3, weight: 10, apply: add('mult', 4) },
+    { id: 'grow', icon: '+5↑', kind: 'chips', name: 'Growth', text: 'Gains +5 chips for good each time it scores', pick: 2, cost: 4, weight: 6, apply: add('grow', 5) },
+    { id: 'money', icon: '$1', kind: 'money', name: 'Gilding', text: '$1 when scored', pick: 2, cost: 4, weight: 6, apply: add('money', 1) },
+    { id: 'xmult', icon: '×1.4', kind: 'mult', name: 'Crystal', text: '×1.4 mult when scored', pick: 1, cost: 6, weight: 6, apply: times('xmult', 1.4) },
+    { id: 'held', icon: '×1.3', kind: 'held', name: 'Anchor', text: '×1.3 mult while left in hand', pick: 1, cost: 5, weight: 5, apply: times('held', 1.3) },
+    { id: 'retrigger', icon: '↻', kind: 'note', name: 'Loop', text: 'Scores 1 extra time', pick: 1, cost: 6, weight: 5, apply: add('retrigger', 1) },
+    { id: 'exp', icon: '^.03', kind: 'exp', name: 'Power Rune', text: '+0.03 exp when scored', pick: 1, cost: 9, weight: 2, apply: add('exp', 0.03) },
+    { id: 'copy', icon: '⧉', kind: 'note', name: 'Duplicate', text: 'Add an exact copy to your deck', pick: 1, cost: 5, weight: 5,
+      apply: (c, S) => S.deck.push({ ...c, id: S.nextId++, up: { ...c.up } }) },
+    { id: 'remove', icon: '✕', kind: 'note', name: 'Shredder', text: 'Remove from your deck', pick: 3, cost: 3, weight: 5,
+      apply: (c, S) => { if (S.deck.length > BX.RULES.minDeck) S.deck = S.deck.filter(d => d.id !== c.id); } },
+    { id: 'rank', icon: 'A↑', kind: 'note', name: 'Promotion', text: 'Raise rank by 1 (Ace becomes 2)', pick: 2, cost: 3, weight: 5, apply: c => { c.r = c.r === 14 ? 2 : c.r + 1; } },
+    ...BX.SUITS.map((s, i) => ({ id: 'suit' + i, icon: s, kind: 'suit' + i, name: `${BX.SUIT_NAMES[i]} Dye`, text: `Change suit to ${s}`, pick: 3, cost: 3, weight: 2, apply: c => { c.s = i; } })),
+  ];
+  BX.UPGRADES_BY_ID = Object.fromEntries(BX.UPGRADES.map(u => [u.id, u]));
+
+  // Short badges shown under a card, and their full wording.
+  BX.badges = c => {
+    const u = c.up, n = BX.num, out = [];
+    if (u.chips) out.push({ kind: 'chips', short: `+${n(u.chips)}`, long: `+${n(u.chips)} chips when scored` });
+    if (u.grow) out.push({ kind: 'chips', short: `${n(u.grow)}↑`, long: `Gains +${n(u.grow)} chips for good each time it scores` });
+    if (u.mult) out.push({ kind: 'mult', short: `+${n(u.mult)}`, long: `+${n(u.mult)} mult when scored` });
+    if (u.xmult) out.push({ kind: 'mult', short: `×${+u.xmult.toFixed(2)}`, long: `×${n(u.xmult)} mult when scored` });
+    if (u.exp) out.push({ kind: 'exp', short: `^+${n(u.exp)}`, long: `+${n(u.exp)} exp when scored` });
+    if (u.held) out.push({ kind: 'held', short: `✋×${+u.held.toFixed(2)}`, long: `×${n(u.held)} mult while left in hand` });
+    if (u.retrigger) out.push({ kind: 'note', short: `↻${u.retrigger}`, long: `Scores ${u.retrigger} extra time${u.retrigger > 1 ? 's' : ''}` });
+    if (u.money) out.push({ kind: 'money', short: `$${u.money}`, long: `$${u.money} when scored` });
+    return out;
+  };
+})(globalThis.BX = globalThis.BX || {});

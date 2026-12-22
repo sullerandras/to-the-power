@@ -1,0 +1,313 @@
+// Everything on screen. Reads the run (S), calls the functions in game.js, and redraws.
+(function (BX) {
+  'use strict';
+  const { B, RULES } = BX, $ = id => document.getElementById(id);
+  const SAVE = 'to-the-power.run', PREFS = 'to-the-power.prefs';
+  const V = { sel: new Set(), anim: null, tab: 'log', open: new Set(), picker: null, confirm: null, last: null };
+  let prefs = { speed: 'normal', best: 0, bestHand: null }, S;
+
+  /* ---------- Saving ---------- */
+  const load = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+  function save() {
+    const write = () => { localStorage.setItem(SAVE, JSON.stringify(S)); localStorage.setItem(PREFS, JSON.stringify(prefs)); };
+    try { write(); } catch {
+      // Storage full: drop step details of the oldest half of the log, keep the totals.
+      S.log.slice(0, Math.ceil(S.log.length / 2)).forEach(e => e.hands.forEach(h => { h.steps = []; }));
+      try { write(); } catch { /* private window: play on without saving */ }
+    }
+  }
+
+  /* ---------- Pieces ---------- */
+  const long = (s, n) => (String(s).length > n ? ' long' : '');
+  const cardHTML = (c, { cls = '', act = '', drag = false, pop = false } = {}) => {
+    const badges = BX.badges(c), off = BX.isDebuffed(S, c);
+    const title = [BX.cardName(c), ...badges.map(b => b.long), off ? 'Disabled by this boss' : ''].filter(Boolean).join('\n');
+    return `<div class="card ${cls} ${off ? 'off' : ''}" data-id="${c.id}" title="${title}" ${act ? `data-act="${act}" role="button" tabindex="0" aria-pressed="${cls.includes('sel')}" aria-label="${title}"` : ''} ${drag ? 'draggable="true" data-list="hand"' : ''}>
+      ${pop ? '<div class="pop"></div>' : ''}<img src="assets/cards/${'shcd'[c.s]}${c.r}.svg" alt="${BX.cardName(c)}" draggable="false">
+      <div class="badges">${badges.map(b => `<span class="${b.kind}">${b.short}</span>`).join('')}</div></div>`;
+  };
+  const bossHTML = (id, n) => `<div class="boss"><img src="assets/bosses/${id}.svg" alt=""><div><div class="dim">Boss ${n}</div><h2>${BX.BOSSES_BY_ID[id].name}</h2></div></div>`;
+
+  /* ---------- Left ---------- */
+  function drawLeft() {
+    const score = V.anim ? V.anim.scoreBefore : S.score, s = B.fmt(score);
+    const pct = Math.min(100, B.cmp(score, S.target) >= 0 ? 100 : 100 * 10 ** (B.log(score) - B.log(S.target)));
+    $('left').innerHTML = `<h1>To the Power<sup>x</sup></h1>
+      ${bossHTML(S.boss.id, S.boss.n)}
+      <div class="twist">${BX.boss(S).text}</div>
+      <div class="score"><div class="dim">Round score</div><div class="big${long(s, 11)}" id="score">${s}</div>
+        <div class="target"><span class="dim">Target</span> <b>${B.fmt(S.target)}</b></div>
+        <div class="bar"><i id="bar" style="width:${pct}%"></i></div></div>
+      <div class="stats"><div>Plays<b class="chips">${S.plays}</b></div><div>Discards<b class="mult">${S.discards}</b></div>
+        <div>Money<b class="money">$${V.anim ? V.anim.money : S.money}</b></div><div>Cards left<b>${S.draw.length}<span class="dim" style="font-size:15px"> / ${S.deck.length}</span></b></div></div>
+      <div class="foot"><div><span class="dim">Record:</span> ${prefs.best ? `boss ${prefs.best} beaten` : 'none yet'}${prefs.bestHand ? `<br><span class="dim">Best hand:</span> ${B.fmt(prefs.bestHand)}` : ''}</div>
+        <label>Scoring speed <select id="speed">${['slow', 'normal', 'fast', 'instant'].map(x => `<option value="${x}" ${x === prefs.speed ? 'selected' : ''}>${x[0].toUpperCase() + x.slice(1)}</option>`).join('')}</select></label>
+        <button data-act="new">${V.confirm === 'new' ? 'Abandon this run?' : 'New run'}</button></div>`;
+  }
+
+  /* ---------- Jokers ---------- */
+  function drawJokers() {
+    const jokers = V.anim ? V.anim.jokers : S.jokers;
+    const active = new Set(BX.activeJokers(S).map(a => a.inst.uid));
+    $('jokers').innerHTML = Array.from({ length: Math.max(RULES.jokerSlots, S.jokers.length) }, (_, i) => {
+      const j = jokers[i];
+      if (!j) return '<div class="joker empty">Joker slot</div>';
+      const d = BX.joker(j.id), dis = V.anim ? 'disabled' : '';
+      const copying = d.copyRight ? BX.activeJokers(S).find(a => a.inst.uid === j.uid) : null;
+      return `<div class="joker ${active.has(j.uid) ? '' : 'muted'}" data-id="${j.uid}" draggable="true" data-list="jokers"><div class="pop"></div>
+        <img src="assets/jokers/${d.id}.svg" alt="" draggable="false"><h3 class="${d.rarity}">${d.name}</h3>
+        <p>${BX.jokerText(d, j.v)}${d.copyRight ? ` (${copying && copying.def.fx ? `now ${copying.def.name}` : 'nothing to copy now'})` : ''}</p>
+        <div class="tools"><button data-act="left" data-uid="${j.uid}" aria-label="Move ${d.name} left" ${i ? dis : 'disabled'}>◀</button>
+        <button data-act="sell" data-uid="${j.uid}" ${dis}>${V.confirm === j.uid ? 'Really sell?' : `Sell $${BX.sellPrice(j)}`}</button>
+        <button data-act="right" data-uid="${j.uid}" aria-label="Move ${d.name} right" ${i < S.jokers.length - 1 ? dis : 'disabled'}>▶</button></div></div>`;
+    }).join('');
+  }
+
+  /* ---------- Centre ---------- */
+  function formulaHTML() {
+    let f = { title: 'Select cards to see their hand', note: '', chips: '–', mult: '–', exp: '–', score: '–' };
+    const sel = S.hand.filter(id => V.sel.has(id));
+    if (V.anim) f = V.anim.f;
+    else if (sel.length) {
+      const ev = BX.evaluate(BX.cards(S, sel), BX.mods(S)), lv = S.hands[ev.type].lv, b = BX.handStats(ev.type, lv);
+      const repeat = BX.boss(S).noRepeat && S.usedTypes.includes(ev.type);
+      f = { title: `${BX.HANDS[ev.type].name}, level ${lv}`, note: repeat ? 'Already played: would score 0' : 'Base values, before cards and jokers', chips: BX.num(b.chips), mult: BX.num(b.mult), exp: BX.num(b.exp), score: '?' };
+    } else if (V.last) f = V.last;
+    const val = (k, cls) => `<div><div class="val ${cls}${long(f[k], k === 'score' ? 11 : 8)}" id="f-${k}">${f[k]}</div><small>${k}</small></div>`;
+    return `<div class="formula"><div class="top"><strong id="f-title">${f.title}</strong><span id="f-note" class="dim">${f.note}</span></div>
+      <div class="eq">${val('chips', 'chips')}<span class="op">×</span>${val('mult', 'mult')}<span class="op">^</span>${val('exp', 'exp')}<span class="op">=</span>${val('score', '')}</div></div>`;
+  }
+  function drawCenter() {
+    if (!V.anim && S.phase === 'won') return drawWon();
+    if (!V.anim && S.phase === 'over') return drawOver();
+    if (!V.anim && S.phase === 'shop') return drawShop();
+    const problem = BX.playProblem(S, [...V.sel]), a = V.anim;
+    const hand = a ? a.held : BX.cards(S, S.hand);
+    $('center').innerHTML = `${formulaHTML()}
+      <div id="table" class="row">${a ? a.played.map(c => cardHTML(c, { pop: true })).join('') : `<span class="hint">${V.sel.size && problem ? problem : 'Select up to 5 cards, then play or discard them. Drag cards to change the order they score in.'}</span>`}</div>
+      <div id="hand" class="row">${hand.map(c => cardHTML(c, a ? { pop: true } : { cls: V.sel.has(c.id) ? 'sel' : '', act: 'card', drag: true, pop: true })).join('')}</div>
+      <div class="actions">${a ? '<button class="primary" data-act="skip">Skip to result</button>' : `
+        <button class="primary" data-act="play" ${problem ? 'disabled' : ''}>Play hand</button>
+        <button class="second" data-act="discard" ${!S.discards || !V.sel.size ? 'disabled' : ''}>Discard</button><span class="gap"></span>
+        <span class="dim">Sort by</span><button data-act="sort" data-by="rank" aria-pressed="${S.sort === 'rank'}">Rank</button><button data-act="sort" data-by="suit" aria-pressed="${S.sort === 'suit'}">Suit</button>`}</div>`;
+  }
+  const lastHand = () => { const h = S.log[S.log.length - 1].hands; return h[h.length - 1]; };
+  function drawWon() {
+    const h = lastHand(), total = S.reward.reduce((n, l) => n + l.money, 0);
+    $('center').innerHTML = `${formulaHTML()}<div class="sheet result"><h2>${BX.boss(S).name} is beaten</h2>
+      <p>Final hand: ${BX.HANDS[h.type].name} for ${B.fmt(h.score)}. Round score ${B.fmt(S.score)} of ${B.fmt(S.target)}.</p>
+      <div>${S.reward.map(l => `<div class="line"><span>${l.name}</span><b class="money">$${l.money}</b></div>`).join('')}
+      <div class="line"><b>Earned</b><b class="money">$${total}</b></div></div>
+      <button class="primary" data-act="shop">Go to the shop</button></div>`;
+  }
+  function drawOver() {
+    const all = S.log.flatMap(l => l.hands), best = all.reduce((a, h) => (!a || B.cmp(h.score, a.score) > 0 ? h : a), null);
+    $('center').innerHTML = `${formulaHTML()}<div class="sheet result"><h2>${BX.boss(S).name} wins</h2>
+      <p>You scored ${B.fmt(S.score)} of ${B.fmt(S.target)}.</p>
+      <div><div class="line"><span>Bosses beaten</span><b>${S.boss.n - 1}</b></div><div class="line"><span>Record</span><b>${prefs.best}</b></div>
+      ${best ? `<div class="line"><span>Best hand: ${BX.HANDS[best.type].name}</span><b>${B.fmt(best.score)}</b></div>` : ''}</div>
+      <button class="primary" data-act="new">Start a new run</button></div>`;
+  }
+  function drawShop() {
+    const offer = (o, i) => {
+      let pic, name, sub = '', text;
+      if (o.t === 'joker') { const d = BX.joker(o.id); pic = `<img src="assets/jokers/${d.id}.svg" alt="">`; name = d.name; sub = `<span class="rarity ${d.rarity}">${BX.RARITIES[d.rarity].name}</span>`; text = BX.jokerText(d); }
+      else if (o.t === 'up') { const u = BX.UPGRADES_BY_ID[o.id]; pic = `<div class="icon ${u.kind}">${u.icon}</div>`; name = u.name; text = `${u.text}. Choose ${u.pick > 1 ? `up to ${u.pick} cards` : '1 card'}.`; }
+      else {
+        const lv = S.hands[o.id].lv, a = BX.handStats(o.id, lv), b = BX.handStats(o.id, lv + o.levels);
+        pic = `<div class="icon">+${o.levels}</div>`; name = BX.HANDS[o.id].name;
+        text = `Level ${lv} → ${lv + o.levels}<br><span class="chips">+${b.chips - a.chips} chips</span>, <span class="mult">+${b.mult - a.mult} mult</span>${b.exp > a.exp ? `, <b class="exp">+${BX.num(b.exp - a.exp)} exp</b>` : ''}`;
+      }
+      const why = BX.buyProblem(S, i);
+      return `<div class="offer ${o.sold ? 'sold' : ''}">${pic}<div class="body"><h4>${name}</h4>${sub}<p>${text}</p>
+        <button class="buy" data-act="buy" data-i="${i}" ${why ? 'disabled' : ''} title="${why || ''}">${o.sold ? 'Sold' : why === 'No free joker slot' ? 'Slots full' : why === 'Deck too small' ? why : `Buy $${o.cost}`}</button></div></div>`;
+    };
+    const group = (t, title) => `<h3 class="kind">${title}</h3><div class="offers">${S.shop.map((o, i) => (o.t === t ? offer(o, i) : '')).join('')}</div>`;
+    const n = S.next, b = BX.BOSSES_BY_ID[n.id], cost = BX.rerollCost(S);
+    $('center').innerHTML = `<div class="sheet shophead"><img src="assets/bosses/${n.id}.svg" alt=""><div class="grow1"><h2>Next: ${b.name}</h2>
+      <div>Boss ${n.n}, target <b>${B.fmt(BX.target(n.n, n.id))}</b>. ${b.text}.</div></div>
+      <button data-act="reroll" ${S.money < cost ? 'disabled' : ''}>Reroll $${cost}</button><button class="primary" data-act="next">Fight</button></div>
+      <div class="shop">${group('joker', 'Jokers')}${group('level', `Hand levels (every ${RULES.expEvery}th level adds +${RULES.expStep} exp)`)}${group('up', 'Card upgrades (they stack on the same card)')}</div>`;
+  }
+
+  /* ---------- Right ---------- */
+  const detail = (key, summary, body) => { const open = V.open.has(key); return `<details data-key="${key}" ${open ? 'open' : ''}><summary>${summary}</summary>${open ? body() : ''}</details>`; };
+  const stepRow = s => (s.k === 'base' ? `<tr><td>${s.s}</td><td colspan="2">${s.t}</td></tr>`
+    : `<tr><td>${s.s}</td><td class="${s.k}">${s.a}${['chips', 'mult', 'exp'].includes(s.k) ? ' ' + s.k : ''}</td><td>${s.t !== '' ? `${s.b} → ${s.t}` : ''}</td></tr>`);
+  function drawRight() {
+    const tab = (id, name) => `<button role="tab" data-act="tab" data-tab="${id}" aria-selected="${V.tab === id}">${name}</button>`;
+    let body = '';
+    if (V.tab === 'log') {
+      body = S.log.map((e, i) => ({ e, i })).reverse().map(({ e, i }) => detail(`b${i}`,
+        `<div class="r"><span>${e.n}. ${BX.BOSSES_BY_ID[e.id].name}</span><b class="${e.state}">${{ won: 'Won', lost: 'Lost', now: 'Now' }[e.state]}</b></div>
+         <div class="sum"><b>${B.fmt(e.score)}</b> <span class="dim">/ ${B.fmt(e.target)}, ${e.hands.length} hand${e.hands.length === 1 ? '' : 's'}</span></div>`,
+        () => (e.hands.length ? e.hands.map((h, k) => detail(`b${i}h${k}`,
+          `<div class="r"><span>${BX.HANDS[h.type].name}</span><b>${B.fmt(h.score)}</b></div>
+           <div class="sum"><span class="chips">${h.chips}</span> × <span class="mult">${h.mult}</span><sup class="exp"> ${h.exp}</sup></div><div class="sum dim">${h.cards.join(' ')}</div>`,
+          () => (h.steps.length ? `<table class="steps">${h.steps.map(stepRow).join('')}</table>` : '<p class="dim">Step details were cleared to save space.</p>'))).join('') : '<p class="dim">No hands played yet.</p>'))).join('');
+    } else if (V.tab === 'hands') {
+      body = `<table class="hands">${Object.keys(BX.HANDS).map(t => {
+        const h = S.hands[t], b = BX.handStats(t, h.lv), left = RULES.expEvery - (h.lv % RULES.expEvery);
+        return `<tr><td><b>${BX.HANDS[t].name}</b><br><span class="dim">Level ${h.lv}, played ${h.played}</span></td>
+          <td><span class="chips">${b.chips}</span> × <span class="mult">${b.mult}</span><sup class="exp"> ${BX.num(b.exp)}</sup><br><span class="dim">more exp in ${left} level${left > 1 ? 's' : ''}</span></td></tr>`;
+      }).join('')}</table>`;
+    } else {
+      const inDraw = new Set(S.phase === 'play' ? S.draw : S.deck.map(c => c.id));
+      body = `<p class="dim" style="margin-bottom:10px">${S.phase === 'play' ? 'Faded cards are no longer in the draw pile.' : `${S.deck.length} cards`}</p>
+        <div class="deck">${sortedDeck().map(c => cardHTML(c, { cls: inDraw.has(c.id) ? '' : 'gone' })).join('')}</div>`;
+    }
+    const top = $('right').scrollTop;
+    $('right').innerHTML = `<div class="tabs" role="tablist">${tab('log', 'Score log')}${tab('hands', 'Hands')}${tab('deck', 'Deck')}</div>${body}`;
+    $('right').scrollTop = top;
+  }
+  const sortedDeck = () => S.deck.slice().sort((a, b) => a.s - b.s || b.r - a.r || a.id - b.id);
+
+  function drawModal() {
+    const p = V.picker;
+    if (!p) { $('modal').innerHTML = ''; return; }
+    const u = BX.UPGRADES_BY_ID[S.shop[p.i].id], grid = document.querySelector('.picker .deck'), top = grid ? grid.scrollTop : 0;
+    $('modal').innerHTML = `<div class="veil"><div class="sheet picker" role="dialog" aria-modal="true" aria-label="${u.name}"><div><h2>${u.name}</h2>
+      <p>${u.text}. Choose ${u.pick > 1 ? `up to ${u.pick} cards` : '1 card'}.</p></div>
+      <div class="deck">${sortedDeck().map(c => cardHTML(c, { cls: p.sel.has(c.id) ? 'sel' : '', act: 'pick' })).join('')}</div>
+      <div class="actions"><button data-act="cancel">Cancel</button><button class="primary" data-act="apply" ${p.sel.size ? '' : 'disabled'}>Buy for $${S.shop[p.i].cost}</button></div></div></div>`;
+    document.querySelector('.picker .deck').scrollTop = top;
+  }
+
+  function draw() {
+    const f = document.activeElement, keep = f && f.dataset && f.dataset.act ? f.dataset : null;
+    drawLeft(); drawJokers(); drawCenter();
+    if (!V.anim) drawRight();       // the log must not reveal the result early
+    drawModal();
+    if (keep) {
+      const same = [...document.querySelectorAll(`[data-act="${keep.act}"]`)].find(e => ['id', 'uid', 'i', 'by', 'tab'].every(k => e.dataset[k] === keep[k]));
+      if (same) same.focus({ preventScroll: true });
+    }
+  }
+
+  /* ---------- Playing a hand, step by step ---------- */
+  const DELAY = { slow: 650, normal: 330, fast: 110, instant: 0 };
+  async function play() {
+    const ids = S.hand.filter(id => V.sel.has(id));
+    if (V.anim || BX.playProblem(S, ids)) return;
+    const played = structuredClone(BX.cards(S, ids)), held = structuredClone(BX.cards(S, S.hand.filter(id => !ids.includes(id)))), scoreBefore = S.score, money = S.money, jokers = structuredClone(S.jokers);
+    const res = BX.play(S, ids);
+    if (!prefs.bestHand || B.cmp(res.score, prefs.bestHand) > 0) prefs.bestHand = res.score;
+    if (S.phase === 'won') prefs.best = Math.max(prefs.best, S.boss.n);
+    save();
+    V.sel.clear(); V.confirm = null;
+    const base = BX.handStats(res.type, res.lv), title = `${BX.HANDS[res.type].name}, level ${res.lv}`;
+    V.last = { title, note: 'Last hand', chips: res.chips, mult: res.mult, exp: res.exp, score: B.fmt(res.score) };
+    const a = V.anim = { played, held, scoreBefore, money, jokers, skip: false, wake: null, f: { title, note: '', chips: BX.num(base.chips), mult: BX.num(base.mult), exp: BX.num(base.exp), score: '?' } };
+    draw();
+    const wait = ms => (a.skip || !ms ? null : new Promise(ok => { a.wake = ok; setTimeout(ok, ms); }));
+    const set = (k, v) => { const e = $('f-' + k); e.textContent = v; e.classList.toggle('long', String(v).length > (k === 'score' ? 11 : 8)); };
+    let delay = DELAY[prefs.speed], lit = null;
+    await wait(delay * 1.4);
+    for (const s of res.steps.slice(1)) {
+      if (a.skip || !delay) break;
+      if (lit) { lit.classList.remove('active'); lit.querySelector('.pop').textContent = ''; }
+      lit = document.querySelector(`main [data-id="${s.id}"]`);
+      if (lit) { const p = lit.querySelector('.pop'); lit.classList.add('active'); p.textContent = s.a; p.className = 'pop ' + s.k; }
+      if (['chips', 'mult', 'exp'].includes(s.k)) set(s.k, s.t);
+      $('f-note').textContent = `${s.s}: ${s.a}${['chips', 'mult', 'exp'].includes(s.k) ? ' ' + s.k : ''}`;
+      await wait(delay);
+      delay = Math.max(delay * 0.97, DELAY[prefs.speed] * 0.3);   // long chains speed up
+    }
+    ['chips', 'mult', 'exp'].forEach(k => set(k, res[k]));
+    set('score', B.fmt(res.score));
+    $('f-note').textContent = '';
+    if (delay) await wait(DELAY[prefs.speed] * 3);
+    V.anim = null;
+    draw();
+  }
+
+  /* ---------- Input ---------- */
+  const reorder = (list, from, to) => {
+    if (from < 0 || to < 0 || from === to) return;
+    S[list] = BX.move(S[list], from, to);
+    if (list === 'hand') S.sort = 'manual';
+  };
+  const jokerAt = uid => S.jokers.findIndex(j => j.uid === uid);
+  function newRun() { S = BX.newRun(); V.sel.clear(); V.open.clear(); V.last = null; V.picker = null; }
+
+  const ACTIONS = {
+    card(d) { const id = +d.id; if (V.sel.has(id)) V.sel.delete(id); else if (V.sel.size < RULES.maxSelect) V.sel.add(id); },
+    play, skip() { V.anim.skip = true; if (V.anim.wake) V.anim.wake(); return false; },
+    discard() { if (BX.discard(S, [...V.sel])) V.sel.clear(); },
+    sort(d) { BX.sortHand(S, d.by); },
+    left(d) { const i = jokerAt(d.uid); reorder('jokers', i, i - 1); },
+    right(d) { const i = jokerAt(d.uid); reorder('jokers', i, i + 1); },
+    sell(d) { if (V.confirm === d.uid) { BX.sell(S, d.uid); V.confirm = null; } else V.confirm = d.uid; },
+    new() { if (S.phase === 'over' || V.confirm === 'new') { newRun(); V.confirm = null; } else V.confirm = 'new'; },
+    shop() { BX.enterShop(S); V.last = null; },
+    reroll() { BX.reroll(S); },
+    buy(d) { if (S.shop[d.i].t === 'up') V.picker = { i: +d.i, sel: new Set() }; else BX.buy(S, +d.i); },
+    pick(d) {
+      const { sel, i } = V.picker, id = +d.id, max = BX.UPGRADES_BY_ID[S.shop[i].id].pick;
+      if (sel.has(id)) sel.delete(id); else { if (sel.size >= max) sel.delete([...sel][0]); sel.add(id); }
+    },
+    cancel() { V.picker = null; },
+    apply() { if (BX.buy(S, V.picker.i, [...V.picker.sel])) V.picker = null; },
+    next() { BX.nextBoss(S); V.sel.clear(); },
+    tab(d) { V.tab = d.tab; },
+  };
+  function act(e) {
+    const t = e.target.closest('[data-act]');
+    if (!t || t.disabled) return;
+    const name = t.dataset.act;
+    if (V.anim && name !== 'skip') return;
+    if (!['sell', 'new'].includes(name)) V.confirm = null;
+    if (ACTIONS[name](t.dataset) === false || name === 'play') return;
+    save(); draw();
+  }
+  document.addEventListener('click', act);
+  document.addEventListener('change', e => { if (e.target.id === 'speed') { prefs.speed = e.target.value; save(); } });
+  document.addEventListener('toggle', e => {
+    const key = e.target.dataset && e.target.dataset.key;
+    if (!key || e.target.open === V.open.has(key)) return;
+    if (e.target.open) V.open.add(key); else V.open.delete(key);
+    if (V.anim) { V.open.delete(key); e.target.open = false; return; }
+    drawRight();
+    const s = document.querySelector(`[data-key="${key}"] > summary`); if (s) s.focus({ preventScroll: true });
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const onCard = e.target.matches('.card[data-act]');
+    if (onCard && e.key === ' ') { e.preventDefault(); return act(e); }
+    if (V.picker) { if (e.key === 'Escape') { V.picker = null; draw(); } else if (onCard && e.key === 'Enter') act(e); return; }
+    if (e.target.matches('button, select, summary') || S.phase !== 'play') return;
+    if (V.anim) { if (e.key === 'Enter') ACTIONS.skip(); return; }
+    const n = +e.key;
+    if (n >= 1 && S.hand[n - 1]) ACTIONS.card({ id: S.hand[n - 1] });
+    else if (e.key === 'Enter') return play();
+    else if (e.key.toLowerCase() === 'd') ACTIONS.discard();
+    else return;
+    save(); draw();
+  });
+
+  let dragged = null;
+  document.addEventListener('dragstart', e => {
+    const t = e.target.closest('[data-list]');
+    if (!t || V.anim) return e.preventDefault();
+    dragged = t.dataset; e.dataTransfer.setData('text/plain', t.dataset.id); e.dataTransfer.effectAllowed = 'move';
+  });
+  const dropTarget = e => { const t = e.target.closest && e.target.closest('[data-list]'); return dragged && t && t.dataset.list === dragged.list ? t : null; };
+  document.addEventListener('dragover', e => { if (dropTarget(e)) e.preventDefault(); });
+  document.addEventListener('drop', e => {
+    const t = dropTarget(e);
+    if (!t) return;
+    e.preventDefault();
+    const at = id => (dragged.list === 'hand' ? S.hand.indexOf(+id) : jokerAt(id));
+    reorder(dragged.list, at(dragged.id), at(t.dataset.id));
+    dragged = null; save(); draw();
+  });
+  document.addEventListener('dragend', () => { dragged = null; });
+  // A joker without a picture yet still shows up.
+  document.addEventListener('error', e => { if (e.target.tagName === 'IMG' && !e.target.dataset.fallback) { e.target.dataset.fallback = 1; e.target.src = 'assets/jokers/clown.svg'; } }, true);
+
+  prefs = { ...prefs, ...load(PREFS) };
+  const saved = load(SAVE);
+  if (saved && saved.version === 1) S = saved; else newRun();
+  BX.debug = () => S;   // handy in the browser console
+  draw();
+})(globalThis.BX = globalThis.BX || {});

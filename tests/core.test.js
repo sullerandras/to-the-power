@@ -1,0 +1,93 @@
+const test = require('node:test'), assert = require('node:assert/strict');
+const BX = require('./load.js'), { B } = BX;
+
+let id = 1000;
+const C = (s, up = {}) => {
+  const r = { J: 11, Q: 12, K: 13, A: 14 }[s.slice(0, -1)] || +s.slice(0, -1);
+  return { id: id++, r, s: 'shcd'.indexOf(s.slice(-1)), up };
+};
+const cs = str => str.split(' ').map(x => C(x));
+const type = (str, m) => BX.evaluate(cs(str), m).type;
+const run = (jokers = [], boss = 'wall') => {
+  const S = BX.newRun(1);
+  S.boss.id = boss;
+  S.jokers = jokers.map((j, i) => ({ uid: 'j' + i, id: j, v: BX.joker(j).v || 0 }));
+  return S;
+};
+const score = (S, cards, held = []) => B.fmt(BX.scoreHand(S, cards, held).score);
+
+test('hand detection', () => {
+  const cases = {
+    'As 9h': 'high', '9s 9h 2c': 'pair', '9s 9h 2c 2d': 'twoPair', '9s 9h 9c': 'three', '2s 3h 4c 5d 6s': 'straight',
+    'As 2h 3c 4d 5s': 'straight', '10s Jh Qc Kd As': 'straight', 'Qs Kh Ac 2d 3s': 'high', '2s 5s 8s 9s Ks': 'flush',
+    '9s 9h 9c 2d 2s': 'fullHouse', '9s 9h 9c 9d 2s': 'four', '2s 3s 4s 5s 6s': 'straightFlush', '9s 9h 9c 9d 9s': 'five',
+    '9s 9s 9s 2s 2s': 'flushHouse', '9s 9s 9s 9s 9s': 'flushFive',
+  };
+  for (const k in cases) assert.equal(type(k), cases[k], k);
+  assert.equal(type('2s 3h 4c 5d', { four: true }), 'straight');
+  assert.equal(type('2s 3h 4c 5d'), 'high');
+});
+test('only the right cards score', () => {
+  assert.equal(BX.evaluate(cs('9s 9h 2c')).scoring.length, 2);
+  assert.equal(BX.evaluate(cs('9s 9h 2c'), { allScore: true }).scoring.length, 3);
+});
+test('score is chips * mult ^ exp', () => {
+  const S = run();
+  assert.equal(score(S, cs('9s 9h')), '56');            // (10+18) * 2
+  S.hands.pair.lv = 10;                                 // 145+18 chips, 11 mult, 1.1 exp
+  assert.equal(BX.handStats('pair', 10).exp, 1.1);
+  assert.equal(score(S, cs('9s 9h')), B.fmt(Math.floor(163 * 11 ** 1.1)));
+});
+test('card upgrades all stack on one card', () => {
+  const S = run(), c = C('9s');
+  ['chips', 'chips', 'mult', 'xmult', 'xmult', 'retrigger', 'exp'].forEach(u => BX.UPGRADES_BY_ID[u].apply(c, S));
+  // Each trigger: +69 chips, +4 mult, x1.96, +0.03 exp. Twice. Then 9h: +9 chips.
+  const r = BX.scoreHand(S, [c, C('9h')], []);
+  assert.equal(r.chips, String(10 + 69 * 2 + 9));
+  assert.equal(r.exp, '1.06');
+  assert.equal(r.mult, B.fmt(((2 + 4) * 1.96 + 4) * 1.96));
+});
+test('growth upgrade is permanent, previews change nothing', () => {
+  const S = run(['snowball']), c = C('9s', { grow: 5 });
+  BX.scoreHand(S, [c], [], true);
+  assert.deepEqual([c.up.chips, S.jokers[0].v], [undefined, 0]);
+  BX.scoreHand(S, [c], []);
+  assert.deepEqual([c.up.chips, S.jokers[0].v], [5, 1]);
+});
+test('jokers: order matters, mirror copies, exp jokers', () => {
+  assert.equal(score(run(['clown', 'bond']), cs('9s 9h')), String(28 * 14));
+  assert.equal(score(run(['bond', 'clown']), cs('9s 9h')), String(28 * 9));
+  assert.equal(score(run(['mirror', 'clown']), cs('9s 9h')), String(28 * 12));
+  assert.equal(BX.scoreHand(run(['mirror']), cs('9s'), []).mult, '1');
+  assert.equal(BX.scoreHand(run(['theorem', 'intern']), cs('9s'), []).exp, '1.4');
+});
+test('bosses change scoring', () => {
+  assert.equal(score(run([], 'eclipse'), cs('9s 9h')), '38');       // spade gives nothing
+  assert.equal(score(run(['clown'], 'hush'), cs('9s 9h')), '56');   // joker muted
+  assert.equal(score(run([], 'axe'), cs('9s 9h')), '23');           // (5+18) * 1
+  const S = run([], 'parrot'); S.usedTypes = ['pair'];
+  assert.equal(score(S, cs('9s 9h')), '0');
+});
+test('numbers go past 1e308', () => {
+  const x = B.pow(B.of(1e200), 3);
+  assert.equal(x.e, 600);
+  assert.equal(B.cmp(x, 1e300), 1);
+  assert.equal(B.cmp(B.add(x, 1), x), 0);
+  assert.equal(B.fmt(1234567), '1,234,567');
+  assert.equal(B.fmt(B.of(1.5e15)), '1.500e15');
+  assert.ok(Number.isFinite(BX.target(500, 'thorn').m));
+});
+test('every joker works in every trigger without breaking the run', () => {
+  for (const j of BX.JOKERS) {
+    const S = run([j.id]);
+    BX.fire(S, 'discard', { count: 3 }); BX.fire(S, 'boss');
+    const r = BX.scoreHand(S, cs('As Ks Qs Js 10s'), cs('Qh 2c'));
+    assert.ok(r.score.m > 0 && Number.isFinite(r.score.m), j.id);
+    assert.ok(!BX.jokerText(j).includes('{'), j.id);
+  }
+});
+test('a saved run reloads and continues identically', () => {
+  const S = BX.newRun(7), T = JSON.parse(JSON.stringify(S));
+  for (const x of [S, T]) { BX.discard(x, x.hand.slice(0, 3)); BX.play(x, x.hand.slice(0, 5)); }
+  assert.deepEqual(JSON.parse(JSON.stringify(S)), T);
+});
