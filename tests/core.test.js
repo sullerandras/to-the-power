@@ -271,3 +271,12 @@ test('every sound the screens ask for exists, and nothing breaks without audio',
   for (const name of [...used, 'chips', 'mult', 'exp', 'money', 'grow', 'note']) assert.equal(typeof BX.SOUNDS[name], 'function', name);
   BX.sound('won');
 });
+test('offline play saves every file the game uses', () => {
+  const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
+  const src = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const { CODE, PICTURES } = new Function('importScripts', 'self', 'BX', `${src}; return { CODE, PICTURES };`)(() => {}, { addEventListener() {} }, BX);
+  const files = [...CODE, ...PICTURES], page = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  for (const [, f] of page.matchAll(/(?:src|href)="([^"]+)"/g)) assert.ok(files.includes(f), f);
+  for (const f of files) assert.ok(fs.existsSync(path.join(root, f)), f);
+  for (const dir of ['js', 'css', 'assets/cards', 'assets/bosses', 'assets/jokers']) for (const f of fs.readdirSync(path.join(root, dir))) assert.ok(files.includes(`${dir}/${f}`), `${dir}/${f}`);
+});

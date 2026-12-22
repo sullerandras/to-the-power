@@ -2,9 +2,11 @@
 
 A poker roguelike where each hand scores **chips × mult ^ exp**. Beat an endless line of bosses.
 
-Open `index.html` in a browser. Nothing to install. To put it online, upload `index.html`, `manifest.webmanifest`, `js`, `css` and `assets` to any web host.
+Open `index.html` in a browser. Nothing to install. To put it online, upload `index.html`, `sw.js`, `manifest.webmanifest`, `js`, `css` and `assets` to any web host.
 
 On a phone, use Menu > Full screen, or open it from its web address and choose "Add to Home Screen" in the browser to start it like an app.
+
+From an https address it also works offline after the first visit (`sw.js` saves the whole game). A new version is fetched in the background, so it shows up the second time you open the game. The same goes for `localhost`: reload twice to see a change.
 
 Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 
@@ -14,6 +16,7 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 - **Decks, bosses, card upgrades and permanent upgrades (with their prices):** `js/content.js`.
 - **Sounds:** `js/sound.js`. They are made from tones and noise in the browser, so there are no audio files.
 - **Pictures:** replace any file in `assets/`. `node tools/make-art.js` draws the missing ones; `--force` redraws all of them, including ones you replaced.
+- **A new js or css file:** also add it to `CODE` in `sw.js`, or it won't work offline. New jokers and bosses are picked up by themselves.
 
 ## Checks
 - `node --test tests/core.test.js` tests the rules.

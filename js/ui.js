@@ -429,6 +429,8 @@
   S.jokers.filter(j => j.neg).forEach(j => { delete j.neg; S.perks.slot = BX.perkCount(S, 'slot') + 1; });
   if (S.phase === 'shop' && !S.special) BX.offerPerk(S);   // saved in a shop from before each had one
   if (S.sort === 'manual') BX.sortHand(S, 'suit');   // runs saved before dragging stopped switching sorting off
+  // Offline play. Refused when opened as a file, which needs no connection anyway.
+  if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { /* play online only */ });
   BX.debug = () => S;   // handy in the browser console
   draw();
 })(globalThis.BX = globalThis.BX || {});
