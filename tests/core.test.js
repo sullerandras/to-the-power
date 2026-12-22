@@ -214,3 +214,11 @@ test('runs saved before decks existed count as the basic deck', () => {
   const S = shopWith(100); delete S.deckId;
   assert.equal(BX.deckOf(S).id, 'basic'); BX.nextBoss(S); assert.equal(BX.freeSlots(S), 5);
 });
+test('every sound the screens ask for exists, and nothing breaks without audio', () => {
+  require('../js/sound.js');
+  const ui = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/ui.js'), 'utf8');
+  const used = [...ui.matchAll(/\bsound\(([^;]*?)\);/g)].flatMap(m => [...m[1].matchAll(/'(\w+)'/g)].map(x => x[1])).filter(x => !['level', 'mult'].includes(x));
+  assert.ok(used.length > 15);
+  for (const name of [...used, 'chips', 'mult', 'exp', 'money', 'grow', 'note']) assert.equal(typeof BX.SOUNDS[name], 'function', name);
+  BX.sound('won');
+});

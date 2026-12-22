@@ -44,6 +44,7 @@ aside { background: var(--panel); padding: 16px; overflow-y: auto; min-height: 0
 .stats div { background: #16242d; border-radius: 8px; padding: 7px 10px; }
 .stats b { display: block; font-size: 23px; line-height: 1.2; }
 .foot { margin-top: auto; display: grid; gap: 9px; }
+.foot .pair { display: grid; gap: 9px; }
 .foot label { display: flex; justify-content: space-between; align-items: center; }
 select { background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
 
@@ -179,7 +180,9 @@ details details { margin-left: 8px; border-color: #2c434f; }
   #center { gap: 5px; } #hand { padding-top: 0; } #table { min-height: calc(var(--card-w) * 1.4 + 26px); }
   .actions .primary, .actions .second { padding: 6px 22px; }
   .shophead { padding: 10px 16px; } .offer { padding: 8px; }
-  #left { gap: 10px; } .boss img { width: 54px; height: 54px; }
+  #left { gap: 8px; } .boss img { width: 54px; height: 54px; }
+  .foot { gap: 5px; } .foot > div { font-size: 14px; line-height: 1.3; } .foot .pair { grid-template-columns: 1fr 1fr; gap: 6px; } .foot .pair button { padding: 5px 2px; }
+  #left .score .big:not(.long) { font-size: 28px; } #left .stats div { padding: 4px 10px; } #left .stats b { font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
 

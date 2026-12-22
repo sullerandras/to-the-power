@@ -1,10 +1,10 @@
 // Everything on screen. Reads the run (S), calls the functions in game.js, and redraws.
 (function (BX) {
   'use strict';
-  const { B, RULES } = BX, $ = id => document.getElementById(id);
+  const { B, RULES, sound } = BX, $ = id => document.getElementById(id);
   const SAVE = 'to-the-power.run', PREFS = 'to-the-power.prefs';
   const V = { sel: new Set(), anim: null, tab: 'log', open: new Set(), picker: null, all: false, confirm: null, last: null, joker: null, decks: false, unlocked: null };
-  let prefs = { speed: 'normal', best: 0, bestHand: null, decks: {} }, S;   // decks: most bosses beaten with each
+  let prefs = { speed: 'normal', volume: 'normal', best: 0, bestHand: null, decks: {} }, S;   // decks: most bosses beaten with each
 
   /* ---------- Saving ---------- */
   const load = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -37,11 +37,11 @@
     const d = BX.deckOf(S), next = BX.nextDeck(d.id), best = prefs.decks[d.id] || 0;
     return next && !BX.deckUnlocked(prefs.decks, next.id) ? `Beat ${RULES.unlockAt} bosses with this deck to unlock the ${next.name} (best: ${best})` : '';
   };
-  const footHTML = () => `<div class="foot"><div title="${BX.deckOf(S).text}"><b>${BX.deckOf(S).name}</b>${goalHTML() ? `<br><span class="dim">${goalHTML()}</span>` : ''}</div><div><span class="dim">Record:</span> ${prefs.best ? `boss ${prefs.best} beaten` : 'none yet'}${prefs.bestHand ? `<br><span class="dim">Best hand:</span> ${B.fmt(prefs.bestHand)}` : ''}</div>
+  const footHTML = () => `<div class="foot"><div title="${BX.deckOf(S).text}${goalHTML() ? `\n${goalHTML()}` : ''}"><b>${BX.deckOf(S).name}</b>${goalHTML() ? `<br><span class="dim">Next deck:</span> best ${prefs.decks[BX.deckOf(S).id] || 0} of ${RULES.unlockAt} bosses` : ''}</div><div><span class="dim">Record:</span> ${prefs.best ? `boss ${prefs.best} beaten` : 'none yet'}${prefs.bestHand ? `<br><span class="dim">Best hand:</span> ${B.fmt(prefs.bestHand)}` : ''}</div>
         <label>Scoring speed <select class="speed">${['slow', 'normal', 'fast', 'instant'].map(x => `<option value="${x}" ${x === prefs.speed ? 'selected' : ''}>${x[0].toUpperCase() + x.slice(1)}</option>`).join('')}</select></label>
+        <label>Sound <select class="volume">${Object.keys(BX.VOLUMES).map(x => `<option value="${x}" ${x === prefs.volume ? 'selected' : ''}>${x[0].toUpperCase() + x.slice(1)}</option>`).join('')}</select></label>
         ${canFull ? `<button class="compact" data-act="full">${fullLabel()}</button>` : ''}
-        <button data-act="all">All jokers</button>
-        <button data-act="decks">New run</button></div>`;
+        <div class="pair"><button data-act="all">All jokers</button><button data-act="decks">New run</button></div></div>`;
 
   /* ---------- Left ---------- */
   function drawLeft() {
@@ -268,7 +268,7 @@
       prefs.decks[id] = Math.max(prefs.decks[id] || 0, S.boss.n);
       if (next && !had && BX.deckUnlocked(prefs.decks, next.id)) V.unlocked = next.id;
     }
-    save();
+    save(); sound('play');
     V.sel.clear(); V.confirm = null;
     const base = BX.handStats(res.type, res.lv, S), title = `${BX.HANDS[res.type].name}, level ${res.lv}`;
     V.last = { title, note: 'Last hand', chips: res.chips, mult: res.mult, exp: res.exp, score: B.fmt(res.score) };
@@ -276,13 +276,15 @@
     draw();
     const wait = ms => (a.skip || !ms ? null : new Promise(ok => { a.wake = ok; setTimeout(ok, ms); }));
     const set = (k, v) => { const e = $('f-' + k); e.textContent = v; e.classList.toggle('long', String(v).length > (k === 'score' ? 11 : 8)); };
-    let delay = DELAY[prefs.speed], lit = null;
+    let delay = DELAY[prefs.speed], lit = null, chain = 0;
     await wait(delay * 1.4);
     for (const s of res.steps.slice(1)) {
       if (a.skip || !delay) break;
       if (lit) { lit.classList.remove('active'); lit.querySelector('.pop').textContent = ''; }
       lit = document.querySelector(`main [data-id="${s.id}"]`);
       if (lit) { const p = lit.querySelector('.pop'); lit.classList.add('active'); p.textContent = s.a; p.className = 'pop ' + s.k; }
+      sound(s.k === 'mult' && s.a.startsWith('×') ? 'xmult' : s.k, chain);
+      if (!['note', 'money'].includes(s.k)) chain++;   // each step sounds a little higher
       if (['chips', 'mult', 'exp'].includes(s.k)) set(s.k, s.t);
       $('f-note').textContent = `${s.s}: ${s.a}${['chips', 'mult', 'exp'].includes(s.k) ? ' ' + s.k : ''}`;
       await wait(delay);
@@ -290,8 +292,10 @@
     }
     ['chips', 'mult', 'exp'].forEach(k => set(k, res[k]));
     set('score', B.fmt(res.score));
+    sound(res.score.m <= 0 ? 'no' : B.cmp(res.score, S.target) >= 0 ? 'blaze' : 'total');
     $('f-note').textContent = '';
     if (delay) await wait(DELAY[prefs.speed] * 3);
+    if (S.phase !== 'play') sound(V.unlocked ? 'unlock' : S.phase === 'won' ? 'won' : 'lost');
     V.anim = null;
     draw();
   }
@@ -309,28 +313,28 @@
   }
 
   const ACTIONS = {
-    card(d) { const id = +d.id; if (V.sel.has(id)) V.sel.delete(id); else if (V.sel.size < RULES.maxSelect) V.sel.add(id); },
+    card(d) { const id = +d.id; if (V.sel.has(id)) { V.sel.delete(id); sound('deselect'); } else if (V.sel.size < RULES.maxSelect) { V.sel.add(id); sound('select'); } else sound('no'); },
     play, skip() { V.anim.skip = true; if (V.anim.wake) V.anim.wake(); return false; },
-    discard() { if (BX.discard(S, [...V.sel])) V.sel.clear(); },
-    sort(d) { BX.sortHand(S, d.by); },
+    discard() { if (BX.discard(S, [...V.sel])) { V.sel.clear(); sound('discard'); } },
+    sort(d) { BX.sortHand(S, d.by); sound('shuffle'); },
     left(d) { const i = jokerAt(d.uid); reorder('jokers', i, i - 1); },
     right(d) { const i = jokerAt(d.uid); reorder('jokers', i, i + 1); },
-    sell(d) { if (V.confirm === d.uid) { BX.sell(S, d.uid); V.confirm = V.joker = null; } else V.confirm = d.uid; },
+    sell(d) { if (V.confirm === d.uid) { BX.sell(S, d.uid); sound('sell'); V.confirm = V.joker = null; } else V.confirm = d.uid; },
     decks() { menu(false); V.decks = true; }, closeDecks() { V.decks = false; },
-    new(d) { if (BX.deckUnlocked(prefs.decks, d.id)) newRun(d.id); },
+    new(d) { if (BX.deckUnlocked(prefs.decks, d.id)) { newRun(d.id); sound('boss'); } },
     shop() { BX.enterShop(S); V.last = null; },
-    reroll() { BX.reroll(S); },
-    rerollBoss() { BX.rerollBoss(S); },
-    buy(d) { if (S.shop[d.i].t === 'up') V.picker = { i: +d.i, sel: new Set() }; else BX.buy(S, +d.i); },
+    reroll() { if (BX.reroll(S)) sound('shuffle'); },
+    rerollBoss() { if (BX.rerollBoss(S)) sound('shuffle'); },
+    buy(d) { if (S.shop[d.i].t === 'up') V.picker = { i: +d.i, sel: new Set() }; else if (BX.buy(S, +d.i)) sound(S.shop[d.i].t === 'level' ? 'upgrade' : 'buy'); },
     pick(d) {
       const { sel, i } = V.picker, id = +d.id, max = BX.UPGRADES_BY_ID[S.shop[i].id].pick;
-      if (sel.has(id)) sel.delete(id); else { if (sel.size >= max) sel.delete([...sel][0]); sel.add(id); }
+      if (sel.has(id)) { sel.delete(id); sound('deselect'); } else { sound('select'); if (sel.size >= max) sel.delete([...sel][0]); sel.add(id); }
     },
-    perk() { BX.buyPerk(S); },
+    perk() { if (BX.buyPerk(S)) sound('upgrade'); },
     all() { menu(false); V.all = true; }, closeAll() { V.all = false; },
     cancel() { V.picker = null; },
-    apply() { if (BX.buy(S, V.picker.i, [...V.picker.sel])) V.picker = null; },
-    next() { BX.nextBoss(S); V.sel.clear(); },
+    apply() { if (BX.buy(S, V.picker.i, [...V.picker.sel])) { V.picker = null; sound('upgrade'); } },
+    next() { BX.nextBoss(S); V.sel.clear(); sound('boss'); },
     tab(d) { V.tab = d.tab; },
     menu() { menu(); return false; },
     full() {
@@ -346,14 +350,16 @@
     const name = t.dataset.act;
     if (V.anim && !['skip', 'menu', 'full'].includes(name)) return;
     if (name !== 'sell') V.confirm = null;
-    if (ACTIONS[name](t.dataset) === false || name === 'play') return;
+    const before = sound.count, done = ACTIONS[name](t.dataset);
+    if (sound.count === before && name !== 'skip') sound('click');   // anything without a sound of its own
+    if (done === false || name === 'play') return;
     save(); draw();
   }
   document.addEventListener('click', act);
   addEventListener('resize', fitJokers);
   document.addEventListener('fullscreenchange', () => document.querySelectorAll('[data-act=full]').forEach(b => { b.textContent = fullLabel(); }));
   $('shade').addEventListener('click', () => menu(false));
-  document.addEventListener('change', e => { if (e.target.matches('.speed')) { prefs.speed = e.target.value; save(); } });
+  document.addEventListener('change', e => { if (e.target.matches('.speed')) { prefs.speed = e.target.value; save(); } if (e.target.matches('.volume')) { prefs.volume = e.target.value; BX.setVolume(prefs.volume); save(); sound('select'); } });
   document.addEventListener('toggle', e => {
     const key = e.target.dataset && e.target.dataset.key;
     if (!key || e.target.open === V.open.has(key)) return;
@@ -405,6 +411,7 @@
   const stored = load(PREFS);
   prefs = { ...prefs, ...stored };
   if (stored && !stored.decks) prefs.decks = { basic: prefs.best };   // records from before decks existed were all with the basic one
+  BX.setVolume(prefs.volume);
   const saved = load(SAVE);
   if (saved && saved.version === 1) S = saved; else newRun();
   // Negative jokers existed for a short while: each becomes an extra slot.

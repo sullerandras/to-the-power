@@ -12,6 +12,7 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 - **Rules and balance:** `RULES` at the top of `js/core.js` (e.g. `expEvery: 10`, boss targets, prices of levels).
 - **Jokers:** add an entry to `js/jokers.js`; the options are described at the top of that file.
 - **Decks, bosses, card upgrades and permanent upgrades (with their prices):** `js/content.js`.
+- **Sounds:** `js/sound.js`. They are made from tones and noise in the browser, so there are no audio files.
 - **Pictures:** replace any file in `assets/`. `node tools/make-art.js` draws the missing ones; `--force` redraws all of them, including ones you replaced.
 
 ## Checks
@@ -33,4 +34,4 @@ Balance, from the first real playthrough (flush at level 13, boss 16 reached, fe
 - Targets that climb faster from around boss 5, tuned with a simulated player that sticks to flushes.
 - Check whether piling upgrades onto one card is too strong.
 
-Later: sound, consumable cards, booster packs.
+Later: consumable cards, booster packs.
