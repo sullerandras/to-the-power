@@ -95,14 +95,18 @@
     const sel = S.hand.filter(id => V.sel.has(id));
     if (V.anim) f = V.anim.f;
     else if (sel.length) {
-      const ev = BX.evaluate(BX.cards(S, sel), BX.mods(S)), lv = S.hands[ev.type].lv, b = BX.handStats(ev.type, lv, S);
-      const repeat = BX.boss(S).noRepeat && S.usedTypes.includes(ev.type);
-      f = { title: `${BX.HANDS[ev.type].name}, level ${lv}`, note: repeat ? 'Already played: would score 0' : 'Base values, before cards and jokers', chips: BX.num(b.chips), mult: BX.num(b.mult), exp: BX.num(b.exp), score: '?' };
+      const ev = BX.evaluate(BX.cards(S, sel), BX.mods(S)), sum = k => BX.num(BX.handParts(S, ev).reduce((n, p) => n + p[k], k === 'exp' ? 1 : 0));
+      const repeat = BX.boss(S).noRepeat && S.usedTypes.includes(BX.handKey(ev));
+      f = { title: BX.handName(ev), note: repeat ? 'Already played: would score 0' : 'Base values, before cards and jokers', chips: sum('chips'), mult: sum('mult'), exp: sum('exp'), score: '?' };
     } else if (V.last) f = V.last;
     const val = (k, cls) => `<div><div class="val ${cls}${long(f[k], k === 'score' ? 11 : 8)}" id="f-${k}">${f[k]}</div><small>${k}</small></div>`;
     return `<div class="formula"><div class="top"><strong id="f-title">${f.title}</strong><span id="f-note" class="dim">${f.note}</span></div>
       <div class="eq">${val('chips', 'chips')}<span class="op">×</span>${val('mult', 'mult')}<span class="op">^</span>${val('exp', 'exp')}<span class="op">=</span>${val('score', '')}</div></div>`;
   }
+  const addsHTML = (chips, mult, exp) => [['chips', chips], ['mult', mult], ['exp', exp]].filter(([, n]) => n > 1e-9).map(([k, n]) => `<span class="${k}">+${BX.num(n)}${k === 'exp' ? ' exp' : ''}</span>`).join(' ');
+  // Every hand type in the selected cards, with what it adds.
+  const typesHTML = () => `<div class="types">${BX.handParts(S, BX.evaluate(BX.cards(S, S.hand.filter(id => V.sel.has(id))), BX.mods(S)))
+    .map(p => `<div><span>${BX.HANDS[p.type].name} <span class="dim">level ${p.lv}</span></span><b>${addsHTML(p.chips, p.mult, p.exp)}</b></div>`).join('')}</div>`;
   function drawCenter() {
     $('center').style.setProperty('--n', Math.max(RULES.handSize, S.hand.length));   // phones size and arrange the cards by these
     $('center').style.setProperty('--cols', Math.ceil(Math.max(RULES.handSize, S.hand.length) / 2));
@@ -112,7 +116,7 @@
     const problem = BX.playProblem(S, [...V.sel]), a = V.anim;
     const hand = a ? a.held : BX.cards(S, S.hand);
     $('center').innerHTML = `${formulaHTML()}
-      <div id="table" class="row">${a ? a.played.map(c => cardHTML(c, { pop: true })).join('') : `<span class="hint">${V.sel.size && problem ? problem : 'Select up to 5 cards to play or discard. Drag cards to change their scoring order.'}</span>`}</div>
+      <div id="table" class="row">${a ? a.played.map(c => cardHTML(c, { pop: true })).join('') : V.sel.size && !problem ? typesHTML() : `<span class="hint">${V.sel.size ? problem : 'Select up to 5 cards to play or discard. Drag cards to change their scoring order.'}</span>`}</div>
       <div id="hand" class="row">${hand.map(c => cardHTML(c, a ? { pop: true } : { cls: V.sel.has(c.id) ? 'sel' : '', act: 'card', drag: true, pop: true })).join('')}</div>
       <div class="actions">${a ? '<button class="primary" data-act="skip">Skip to result</button>' : `
         <button class="primary" data-act="play" ${problem ? 'disabled' : ''}>Play hand</button>
@@ -123,7 +127,7 @@
   function drawWon() {
     const h = lastHand(), total = S.reward.reduce((n, l) => n + l.money, 0);
     $('center').innerHTML = `${formulaHTML()}<div class="sheet result"><h2>${BX.boss(S).name} is beaten</h2>
-      <p>Final hand: ${BX.HANDS[h.type].name} for ${B.fmt(h.score)}. Round score ${B.fmt(S.score)} of ${B.fmt(S.target)}.</p>
+      <p>Final hand: ${BX.handName(h)} for ${B.fmt(h.score)}. Round score ${B.fmt(S.score)} of ${B.fmt(S.target)}.</p>
       <div>${S.reward.map(l => `<div class="line"><span>${l.name}</span><b class="money">$${l.money}</b></div>`).join('')}
       <div class="line"><b>Earned</b><b class="money">$${total}</b></div></div>
       ${V.unlocked ? `<p class="unlocked"><b>New deck unlocked: ${BX.DECKS_BY_ID[V.unlocked].name}</b><br>${BX.DECKS_BY_ID[V.unlocked].text}. Choose it when you start a new run, or play on with this one.</p>` : ''}
@@ -134,7 +138,7 @@
     $('center').innerHTML = `${formulaHTML()}<div class="sheet result"><h2>${BX.boss(S).name} wins</h2>
       <p>You scored ${B.fmt(S.score)} of ${B.fmt(S.target)}.</p>
       <div><div class="line"><span>Bosses beaten</span><b>${S.boss.n - 1}</b></div><div class="line"><span>Record</span><b>${prefs.best}</b></div>
-      ${best ? `<div class="line"><span>Best hand: ${BX.HANDS[best.type].name}</span><b>${B.fmt(best.score)}</b></div>` : ''}</div>
+      ${best ? `<div class="line"><span>Best hand: ${BX.handName(best)}</span><b>${B.fmt(best.score)}</b></div>` : ''}</div>
       ${goalHTML() ? `<p class="dim">${goalHTML()}</p>` : ''}
       <button class="primary" data-act="decks">Start a new run</button></div>`;
   }
@@ -171,7 +175,8 @@
 
   /* ---------- Right ---------- */
   const detail = (key, summary, body) => { const open = V.open.has(key); return `<details data-key="${key}" ${open ? 'open' : ''}><summary>${summary}</summary>${open ? body() : ''}</details>`; };
-  const stepRow = s => (s.k === 'base' ? `<tr><td>${s.s}</td><td colspan="2">${s.t}</td></tr>`
+  const stepRow = s => (s.add ? `<tr><td>${s.s}</td><td colspan="2">${addsHTML(...s.add)}</td></tr>`
+    : s.k === 'base' ? `<tr><td>${s.s}</td><td colspan="2">${s.t}</td></tr>`
     : `<tr><td>${s.s}</td><td class="${s.k}">${s.a}${['chips', 'mult', 'exp'].includes(s.k) ? ' ' + s.k : ''}</td><td>${s.t !== '' ? `${s.b} → ${s.t}` : ''}</td></tr>`);
   function drawRight() {
     const tab = (id, name) => `<button role="tab" data-act="tab" data-tab="${id}" aria-selected="${V.tab === id}">${name}</button>`;
@@ -181,14 +186,14 @@
         `<div class="r"><span>${e.n}. ${BX.BOSSES_BY_ID[e.id].name}</span><b class="${e.state}">${{ won: 'Won', lost: 'Lost', now: 'Now' }[e.state]}</b></div>
          <div class="sum"><b>${B.fmt(e.score)}</b> <span class="dim">/ ${B.fmt(e.target)}, ${e.hands.length} hand${e.hands.length === 1 ? '' : 's'}</span></div>`,
         () => (e.hands.length ? e.hands.map((h, k) => detail(`b${i}h${k}`,
-          `<div class="r"><span>${BX.HANDS[h.type].name}</span><b>${B.fmt(h.score)}</b></div>
+          `<div class="r"><span>${BX.handName(h)}</span><b>${B.fmt(h.score)}</b></div>
            <div class="sum"><span class="chips">${h.chips}</span> × <span class="mult">${h.mult}</span><sup class="exp"> ${h.exp}</sup></div><div class="sum dim">${h.cards.join(' ')}</div>`,
           () => (h.steps.length ? `<table class="steps">${h.steps.map(stepRow).join('')}</table>` : '<p class="dim">Step details were cleared to save space.</p>'))).join('') : '<p class="dim">No hands played yet.</p>'))).join('');
     } else if (V.tab === 'hands') {
-      body = `<table class="hands">${Object.keys(BX.HANDS).map(t => {
+      body = `<p class="dim">A hand adds up every type it contains: a full house is also a pair, two pair and three of a kind. High card counts only on its own.</p><table class="hands">${Object.keys(BX.HANDS).map(t => {
         const h = S.hands[t], b = BX.handStats(t, h.lv, S), left = BX.expEvery(S) - (h.lv % BX.expEvery(S));
         return `<tr><td><b>${BX.HANDS[t].name}</b><br><span class="dim">Level ${h.lv}, played ${h.played}</span></td>
-          <td><span class="chips">${b.chips}</span> × <span class="mult">${b.mult}</span><sup class="exp"> ${BX.num(b.exp)}</sup><br><span class="dim">more exp in ${left} level${left > 1 ? 's' : ''}</span></td></tr>`;
+          <td>${addsHTML(b.chips, b.mult, b.exp - 1)}<br><span class="dim">more exp in ${left} level${left > 1 ? 's' : ''}</span></td></tr>`;
       }).join('')}</table>`;
     } else {
       const inDraw = new Set(S.phase === 'play' ? S.draw : S.deck.map(c => c.id));
@@ -270,9 +275,9 @@
     }
     save(); sound('play');
     V.sel.clear(); V.confirm = null;
-    const base = BX.handStats(res.type, res.lv, S), title = `${BX.HANDS[res.type].name}, level ${res.lv}`;
+    const [chips, mult, exp] = res.steps[0].now, title = BX.handName(res);   // starts with the first hand type, the others are steps
     V.last = { title, note: 'Last hand', chips: res.chips, mult: res.mult, exp: res.exp, score: B.fmt(res.score) };
-    const a = V.anim = { played, held, scoreBefore, money, jokers, skip: false, wake: null, f: { title, note: '', chips: BX.num(base.chips), mult: BX.num(base.mult), exp: BX.num(base.exp), score: '?' } };
+    const a = V.anim = { played, held, scoreBefore, money, jokers, skip: false, wake: null, f: { title, note: res.steps[0].s, chips, mult, exp, score: '?' } };
     draw();
     const wait = ms => (a.skip || !ms ? null : new Promise(ok => { a.wake = ok; setTimeout(ok, ms); }));
     const set = (k, v) => { const e = $('f-' + k); e.textContent = v; e.classList.toggle('long', String(v).length > (k === 'score' ? 11 : 8)); };
@@ -281,6 +286,12 @@
     for (const s of res.steps.slice(1)) {
       if (a.skip || !delay) break;
       if (lit) { lit.classList.remove('active'); lit.querySelector('.pop').textContent = ''; }
+      if (s.add) {
+        ['chips', 'mult', 'exp'].forEach((k, i) => set(k, s.now[i]));
+        $('f-note').textContent = s.s; sound('mult', chain++);
+        await wait(delay);
+        continue;
+      }
       lit = document.querySelector(`main [data-id="${s.id}"]`);
       if (lit) { const p = lit.querySelector('.pop'); lit.classList.add('active'); p.textContent = s.a; p.className = 'pop ' + s.k; }
       sound(s.k === 'mult' && s.a.startsWith('×') ? 'xmult' : s.k, chain);

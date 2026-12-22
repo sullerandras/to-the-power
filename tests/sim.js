@@ -1,11 +1,12 @@
-// Simulated players, for tuning targets and prices.  node tests/sim.js [runs] ['{"reward":6}' rule overrides] [noperks] [deck id]
+// Simulated players, for tuning targets and prices.  node tests/sim.js [runs] ['{"reward":6}' rule overrides] [noperks] [flush] [deck id]
 // Runs are split over half the CPU cores.
 const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
 const BX = require('./load.js'), { B } = BX;
 const RUNS = +process.argv[2] || 100;
-Object.assign(BX.RULES, JSON.parse(process.argv[3] || '{}'));
+Object.assign(BX.RULES, JSON.parse(process.argv.find(a => a.startsWith('{')) || '{}'));
 const PERKS = !process.argv.includes('noperks');
 const DECK = process.argv.find(a => BX.DECKS_BY_ID[a]);
+const FLUSH = process.argv.includes('flush');
 const subsets = n => { const o = []; for (let m = 1; m < 1 << n; m++) { const s = []; for (let i = 0; i < n; i++) if (m >> i & 1) s.push(i); if (s.length <= 5) o.push(s); } return o; };
 const SUB = {};
 
@@ -22,13 +23,13 @@ function bestPlay(S) {
 function junk(S) {   // chase whichever is closer: a flush or matching ranks
   const cards = BX.cards(S, S.hand);
   const bySuit = [0, 1, 2, 3].map(s => cards.filter(c => c.s === s)).sort((a, b) => b.length - a.length)[0];
-  const keep = bySuit.length >= 4 ? bySuit : cards.filter(c => cards.filter(d => d.r === c.r).length > 1 || Object.keys(c.up).length);
+  const keep = FLUSH || bySuit.length >= 4 ? bySuit : cards.filter(c => cards.filter(d => d.r === c.r).length > 1 || Object.keys(c.up).length);
   return cards.filter(c => !keep.includes(c)).sort((a, b) => a.r - b.r).slice(0, 5).map(c => c.id);
 }
 const RANK = { common: 1, uncommon: 2, rare: 4, legendary: 9 };
 function shop(S) {
   for (let r = 0; r < 4; r++) {
-    const fav = Object.keys(S.hands).sort((a, b) => S.hands[b].played - S.hands[a].played).slice(0, 2);
+    const fav = Object.keys(S.hands).sort((a, b) => S.hands[b].played - S.hands[a].played).slice(0, 2).flatMap(t => [t, ...BX.HANDS[t].inside]).filter(t => !FLUSH || t === 'flush');
     const order = S.shop.map((o, i) => ({ o, i })).sort((a, b) => (b.o.t === 'joker') - (a.o.t === 'joker') || b.o.cost - a.o.cost);
     for (const { o, i } of order) {
       if (S.money < o.cost) continue;

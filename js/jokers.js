@@ -68,7 +68,7 @@
     { id: 'redcarpet', name: 'Red Carpet', text: '×2 mult if every played card is ♥ or ♦', fx: [{ on: 'hand', if: { allSuits: [HEART, DIAMOND] }, do: { xmult: 2 } }] },
     { id: 'shortcut', name: 'Shortcut', text: 'Straights and flushes need only 4 cards', mods: { four: true } },
     { id: 'everyone', name: 'Group Photo', text: 'Every played card scores', mods: { allScore: true } },
-    { id: 'student', name: 'Star Student', text: '+2 mult for each level of the played hand', fx: [{ on: 'hand', do: { mult: x => 2 * x.lv } }] },
+    { id: 'student', name: 'Star Student', text: '+2 mult for each level of the played hand type with the highest level', fx: [{ on: 'hand', do: { mult: x => 2 * x.lv } }] },
     { id: 'coupon', name: 'Coupon Clipper', text: 'Shop rerolls cost $2 less', mods: { reroll: -2 } },
     { id: 'spring', name: 'Spring Cleaner', text: 'Gains +1 mult for every 2 cards you discard while you have it', v: 0, fx: [{ on: 'discard', do: { grow: x => x.count / 2 } }, { on: 'hand', do: { mult: 'v' } }] },
   ];
@@ -91,7 +91,7 @@
     { id: 'theorem', name: 'The Theorem', text: '+0.3 exp', fx: [{ on: 'hand', do: { exp: 0.3 } }] },
     { id: 'ouroboros', name: 'Ouroboros', text: 'Gains +0.005 exp each time a card is retriggered while you have it', shopText: '+0.1 exp. Gains +0.005 more each time a card is retriggered while you have it', v: 0.1, fx: [{ on: 'retriggered', do: { grow: 0.005 } }, { on: 'hand', do: { exp: 'v' } }] },
     { id: 'infinity', name: 'Infinity', text: 'Gains +0.05 exp each time you beat a boss in one play while you have it', shopText: '+0.1 exp. Gains +0.05 more each time you beat a boss in one play while you have it', v: 0.1, fx: [{ on: 'boss', if: { test: x => x.S.playsUsed === 1 }, do: { grow: 0.05 } }, { on: 'hand', do: { exp: 'v' } }] },
-    { id: 'professor', name: 'The Professor', text: '+0.1 exp, and +0.02 more for each level of the played hand', fx: [{ on: 'hand', do: { exp: x => 0.1 + 0.02 * x.lv } }] },
+    { id: 'professor', name: 'The Professor', text: '+0.1 exp, and +0.02 more for each level of the played hand type with the highest level', fx: [{ on: 'hand', do: { exp: x => 0.1 + 0.02 * x.lv } }] },
     { id: 'polymath', name: 'Polymath', text: 'Each scoring card with 2 or more kinds of upgrade gives +0.08 exp', fx: [{ on: 'card', if: { test: x => kinds(x.card) >= 2 }, do: { exp: 0.08 } }] },
   ];
 

@@ -6,8 +6,8 @@
   const RULES = BX.RULES = {
     handSize: 8, plays: 4, discards: 3, jokerSlots: 5, maxSelect: 5,
     startMoney: 4, expEvery: 10, expStep: 0.1, minExp: 0.1,
-    levelCost: 2, packCost: 5, packLevels: 3, packChance: 0.35, rewardEvery: 4,
-    reward: 6, interestPer: 5, interestMax: 5, reroll: 4, bossReroll: 10, minDeck: 10,
+    levelCost: 2, levelRise: 5, packDiscount: 1, packLevels: 3, packChance: 0.35,   // a level costs $1 more for every levelRise levels the hand has
+    rewardEvery: 4, reward: 6, interestPer: 5, interestMax: 5, reroll: 4, bossReroll: 10, minDeck: 10,
     unlockAt: 15,   // bosses to beat with a deck to unlock the next one
     // log10 of the boss target: start, slope, curve, then a late term (size, growth) that catches runaway builds.
     target: [2.3, 0.12, 0.003, 0.04, 1.2],
@@ -82,21 +82,22 @@
   BX.cardName = c => BX.rankName(c.r) + BX.SUITS[c.s];
   BX.rankChips = r => (r === 14 ? 11 : Math.min(r, 10));
 
-  /* ---------- Hand types: base chips/mult, then gain per level ---------- */
-  const H = (name, chips, mult, dc, dm) => ({ name, chips, mult, dc, dm });
+  /* ---------- Hand types: chips/mult, gain per level, and the types always inside it ----------
+     A hand scores the sum of every type it contains, so each type holds only what it adds to those. */
+  const H = (name, chips, mult, dc, dm, inside = []) => ({ name, chips, mult, dc, dm, inside });
   BX.HANDS = {
-    flushFive: H('Flush Five', 160, 16, 50, 3),
-    flushHouse: H('Flush House', 140, 14, 40, 4),
-    five: H('Five of a Kind', 120, 12, 35, 3),
-    straightFlush: H('Straight Flush', 100, 8, 40, 4),
-    four: H('Four of a Kind', 60, 7, 30, 3),
-    fullHouse: H('Full House', 40, 4, 25, 2),
+    flushFive: H('Flush Five', 5, 0, 50, 3, ['five', 'four', 'three', 'pair', 'flush']),
+    flushHouse: H('Flush House', 65, 6, 40, 4, ['fullHouse', 'three', 'twoPair', 'pair', 'flush']),
+    five: H('Five of a Kind', 60, 5, 35, 3, ['four', 'three', 'pair']),
+    straightFlush: H('Straight Flush', 35, 0, 40, 4, ['straight', 'flush']),
+    four: H('Four of a Kind', 30, 4, 30, 3, ['three', 'pair']),
+    fullHouse: H('Full House', 0, 1, 25, 2, ['three', 'twoPair', 'pair']),
     flush: H('Flush', 35, 4, 15, 2),
     straight: H('Straight', 30, 4, 30, 3),
-    three: H('Three of a Kind', 30, 3, 20, 2),
-    twoPair: H('Two Pair', 20, 2, 20, 1),
+    three: H('Three of a Kind', 20, 1, 20, 2, ['pair']),
+    twoPair: H('Two Pair', 10, 0, 20, 1, ['pair']),
     pair: H('Pair', 10, 2, 15, 1),
-    high: H('High Card', 5, 1, 10, 1),
+    high: H('High Card', 5, 1, 10, 1),   // counts only when nothing else does
   };
   // Some decks reach the exp levels sooner. Without a run, the normal rule counts.
   BX.expEvery = S => (S && BX.deckOf(S).expEvery) || RULES.expEvery;
@@ -109,7 +110,16 @@
     };
   };
 
-  /* Finds the best hand type, everything it contains, and which cards score. */
+  // The full name of a played hand. Hands logged before types added up have only one type.
+  BX.handName = h => (h.names || [h.type]).map(t => BX.HANDS[t].name).join(' + ');
+  BX.handKey = h => (h.names || [h.type]).join('+');
+  /* What each type in the hand adds. The exp of a type is its bonus over 1. */
+  BX.handParts = (S, ev) => ev.parts.map(type => {
+    const lv = S.hands[type].lv, { chips, mult, exp } = BX.handStats(type, lv, S);
+    return { type, lv, chips, mult, exp: round4(exp - 1) };
+  });
+
+  /* Finds every hand type in the cards, and which cards score. */
   BX.evaluate = (cards, m = {}) => {
     const need = m.four ? 4 : 5;
     const groups = {};
@@ -141,19 +151,13 @@
     if (has.fullHouse && flushCards) has.flushHouse = true;
     if (n1 >= 5 && flushCards) has.flushFive = true;
 
-    const type = Object.keys(BX.HANDS).find(t => has[t]);
-    let scoring;
-    switch (type) {
-      case 'high': scoring = g.length ? [g[0][0]] : []; break;
-      case 'pair': case 'three': case 'four': scoring = g[0]; break;
-      case 'twoPair': scoring = [...g[0], ...g[1]]; break;
-      case 'straight': scoring = straightCards; break;
-      case 'flush': scoring = flushCards; break;
-      case 'straightFlush': scoring = [...straightCards, ...flushCards]; break;
-      default: scoring = cards;
-    }
+    // names: the types that aren't inside another one, strongest first. parts: every type that adds its score, weakest first.
+    const all = Object.keys(BX.HANDS).filter(t => has[t] && (t !== 'high' || Object.keys(has).length === 1));
+    const names = all.filter(t => !all.some(u => BX.HANDS[u].inside.includes(t)));
+    const scoring = all[0] === 'high' ? (g.length ? [g[0][0]] : [])
+      : [...(n1 >= 2 ? g[0] : []), ...(n2 >= 2 ? g[1] : []), ...(straightCards || []), ...(flushCards || [])];
     // Score in the order the cards were played.
-    return { type, has, scoring: m.allScore ? cards.slice() : cards.filter(c => scoring.includes(c)) };
+    return { type: all[0], names, parts: all.slice().reverse(), has, scoring: m.allScore ? cards.slice() : cards.filter(c => scoring.includes(c)) };
   };
 
   /* ---------- Jokers ---------- */
@@ -218,9 +222,9 @@
      dry = true changes nothing in the run (used for previews and simulated players). */
   BX.scoreHand = (S, played, held, dry = false) => {
     const m = BX.mods(S), boss = BX.boss(S), ev = BX.evaluate(played, m);
-    const lv = S.hands[ev.type].lv, base = BX.handStats(ev.type, lv, S);
+    const parts = BX.handParts(S, ev), lv = Math.max(...parts.map(p => p.lv));   // jokers use the highest level
     const steps = [];
-    let chips = B.of(base.chips), mult = B.of(base.mult), exp = base.exp, money = 0;
+    let chips = B.of(0), mult = B.of(0), exp = 1, money = 0;
 
     // b and t are the values before and after; they are formatted only when steps are kept.
     const text = v => (typeof v === 'object' ? B.fmt(v) : typeof v === 'number' ? num(v) : v);
@@ -255,8 +259,11 @@
       apply(fx.do, x, who);
     }));
 
-    const handName = BX.HANDS[ev.type].name;
-    step({ id: 'hand', name: `${handName}, level ${lv}` }, 'base', '', '', dry ? '' : `${B.fmt(chips)} × ${B.fmt(mult)}^${num(exp)}`);
+    // add: what this type adds. now: chips, mult and exp so far.
+    parts.forEach(p => {
+      chips = B.add(chips, p.chips); mult = B.add(mult, p.mult); exp = round4(exp + p.exp);
+      if (!dry) steps.push({ id: 'hand', s: `${BX.HANDS[p.type].name}, level ${p.lv}`, k: 'base', add: [p.chips, p.mult, p.exp], now: [B.fmt(chips), B.fmt(mult), num(exp)] });
+    });
     const bossWho = { id: 'boss', name: boss.name };
     if (boss.halve) { ops.xmult(0.5, bossWho); const b = chips; chips = B.mul(chips, 0.5); step(bossWho, 'chips', '×0.5', b, chips); }
     if (boss.exp) ops.exp(boss.exp, bossWho);
@@ -285,8 +292,8 @@
     fire('hand', {});
 
     let score = B.floor(B.mul(chips, B.pow(mult, exp)));
-    const repeated = boss.noRepeat && S.usedTypes.includes(ev.type);
+    const repeated = boss.noRepeat && S.usedTypes.includes(BX.handKey(ev));
     if (repeated) { score = B.of(0); step(bossWho, 'note', 'repeated hand type scores 0', '', ''); }
-    return { type: ev.type, lv, ev, steps, score, repeated, money, chips: dry ? '' : B.fmt(chips), mult: dry ? '' : B.fmt(mult), exp: dry ? '' : num(exp) };
+    return { type: ev.type, names: ev.names, lv, ev, steps, score, repeated, money, chips: dry ? '' : B.fmt(chips), mult: dry ? '' : B.fmt(mult), exp: dry ? '' : num(exp) };
   };
 })(globalThis.BX = globalThis.BX || {});

@@ -17,10 +17,12 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 
 ## Checks
 - `node --test tests/core.test.js` tests the rules.
-- `node tests/sim.js 200` plays 200 simulated runs and prints how far they get. Try a rule change without editing: `node tests/sim.js 200 '{"reward":8}'`. Add `noperks` at the end to play without permanent upgrades, or a deck's id (e.g. `twotone`) to play with that deck.
+- `node tests/sim.js 200` plays 200 simulated runs and prints how far they get. Try a rule change without editing: `node tests/sim.js 200 '{"reward":8}'`. Add `noperks` at the end to play without permanent upgrades, or a deck's id (e.g. `twotone`) to play with that deck, or `flush` for players that only go for flushes.
 
 ## Design decisions
 - No small/big blinds: every round is a boss with a twist, forever. The shop shows the next one, and it can be swapped for $10, then $20, $30... (the price resets in the next shop).
+- A hand scores the sum of every hand type it contains, levels and exp included, so a flush that is also four of a kind is never worse than a flush. In `BX.HANDS` each type holds only what it adds to the types inside it. At level 1 the standard hands total what they did before this rule. High card counts only on its own.
+- A hand level costs $2, plus $1 for every 5 levels the hand type already has. Three levels at once are $1 cheaper.
 - Every 10th level of a hand type adds +0.1 exp. Otherwise exp comes only from rare and legendary jokers and the rare Power Rune card upgrade.
 - Decks: beating 15 bosses with one (`unlockAt`) unlocks the next, in the order of the list in `js/content.js`. The run then goes on as usual. Bosses that couldn't hurt a deck (The Rust without ♦) don't appear with it. Jokers that come with a deck can't be sold.
 - Card upgrades stack without limit on the same card.
@@ -30,7 +32,6 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 
 ## Next steps
 Balance, from the first real playthrough (flush at level 13, boss 16 reached, felt too easy). Proposed, not decided:
-- Hand level prices that rise with the level: $2, plus $1 for every 5 levels the hand already has. The 3-level pack for $5 is too cheap.
 - Targets that climb faster from around boss 5, tuned with a simulated player that sticks to flushes.
 - Check whether piling upgrades onto one card is too strong.
 

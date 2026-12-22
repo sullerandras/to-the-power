@@ -31,6 +31,31 @@ test('only the right cards score', () => {
   assert.equal(BX.evaluate(cs('9s 9h 2c')).scoring.length, 2);
   assert.equal(BX.evaluate(cs('9s 9h 2c'), { allScore: true }).scoring.length, 3);
 });
+test('a hand adds up every type it contains', () => {
+  const S = run(), total = (str, m) => { const p = BX.handParts(S, BX.evaluate(cs(str), m)); return [p.reduce((n, x) => n + x.chips, 0), p.reduce((n, x) => n + x.mult, 0)].join('/'); };
+  const totals = {
+    'As 9h': '5/1', '9s 9h': '10/2', '9s 9h 2c 2d': '20/2', '9s 9h 9c': '30/3', '2s 3h 4c 5d 6s': '30/4', '2s 5s 8s 9s Ks': '35/4', '9s 9h 9c 2d 2s': '40/4',
+    '9s 9h 9c 9d': '60/7', '2s 3s 4s 5s 6s': '100/8', '9s 9h 9c 9d 9s': '120/12', '9s 9s 9s 2s 2s': '140/14', '9s 9s 9s 9s 9s': '160/16', '9s 9s 9s 9s 2s': '95/11',
+  };
+  for (const k in totals) assert.equal(total(k), totals[k], k);
+  const ev = BX.evaluate(cs('9s 9s 9s 9s 2s'));
+  assert.equal(BX.handName(ev), 'Four of a Kind + Flush'); assert.equal(ev.scoring.length, 5);
+  assert.deepEqual(ev.parts, ['pair', 'three', 'flush', 'four']);
+  assert.equal(BX.handName(BX.evaluate(cs('9s 9h 9c 2d 2s'))), 'Full House');
+  S.hands.flush.lv = 15; S.hands.pair.lv = 10;     // exp bonuses add up, jokers get the highest level
+  const r = BX.scoreHand(S, cs('9s 9s 9s 9s 2s'), []);
+  assert.deepEqual([r.chips, r.mult, r.exp, r.lv], ['478', '48', '1.2', 15]);   // 95 + 14*15 + 9*15 + 38 chips
+  assert.equal(r.steps.filter(s => s.add).length, 4);
+});
+test('The Parrot blocks the same combination, not the types inside it', () => {
+  const S = run([], 'parrot'); S.usedTypes = ['pair', 'four+flush'];
+  assert.ok(!BX.scoreHand(S, cs('9s 9h 9c'), []).repeated);
+  assert.ok(BX.scoreHand(S, cs('9s 9s 9s 9s 2s'), []).repeated);
+});
+test('hand levels get more expensive', () => {
+  const S = run(), cost = (lv, n) => { S.hands.flush.lv = lv; return BX.levelCost(S, 'flush', n); };
+  assert.deepEqual([cost(1, 1), cost(1, 3), cost(5, 1), cost(15, 1), cost(15, 3)], [2, 5, 3, 5, 14]);
+});
 test('score is chips * mult ^ exp', () => {
   const S = run();
   assert.equal(score(S, cs('9s 9h')), '56');            // (10+18) * 2

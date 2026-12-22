@@ -84,6 +84,8 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; paddi
 .row { display: flex; justify-content: center; gap: 8px; }
 /* Cards line up at the top whatever their badges; the row as a whole is centred. */
 #table { flex: 1 1 auto; flex-wrap: wrap; align-items: flex-start; align-content: center; min-height: calc(var(--card-w) * 1.4 + 46px); }
+.types { align-self: center; width: min(430px, 100%); font-size: 15px; line-height: 1.35; }
+.types > div { display: flex; justify-content: space-between; gap: 10px; white-space: nowrap; }
 .hint { color: var(--dim); align-self: center; }
 .card { width: var(--card-w); flex: 0 1 auto; min-width: 0; cursor: pointer; user-select: none; border-radius: 9px; transition: transform .1s; }
 .card img { width: 100%; display: block; border-radius: 8px; aspect-ratio: 250 / 350; }
@@ -243,7 +245,7 @@ details details { margin-left: 8px; border-color: #2c434f; }
   .card.sel { transform: translateY(-8px); } .card.sel img { outline-width: 3px; }
   .active img { outline-width: 3px; }
   .badges { min-height: 16px; margin-top: 1px; gap: 1px; } .badges span { font-size: 11px; line-height: 15px; padding: 0 2px; }
-  .hint { font-size: 14px; text-align: center; }
+  .hint { font-size: 14px; text-align: center; } .types { font-size: 13px; line-height: 15px; }
   .actions { gap: 6px; padding: 0; }
   .actions .primary, .actions .second { font-size: 16px; padding: 7px 14px; }
   .actions .gap, .actions .gap + .dim { display: none; }

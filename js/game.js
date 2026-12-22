@@ -85,13 +85,13 @@
     if (boss.toll) S.money = Math.max(0, S.money - boss.toll * played.length);
     const res = BX.scoreHand(S, played, held);
     S.money += res.money;
-    S.usedTypes.push(res.type);
-    S.hands[res.type].played++;
+    S.usedTypes.push(BX.handKey(res));
+    res.names.forEach(t => { S.hands[t].played++; });
     S.score = B.add(S.score, res.score);
     const entry = S.log[S.log.length - 1];
     entry.score = S.score;
     entry.hands.push({
-      type: res.type, lv: res.lv, cards: played.map(BX.cardName), chips: res.chips, mult: res.mult, exp: res.exp, score: res.score, steps: res.steps,
+      type: res.type, names: res.names, lv: res.lv, cards: played.map(BX.cardName), chips: res.chips, mult: res.mult, exp: res.exp, score: res.score, steps: res.steps,
     });
 
     S.hand = held.map(c => c.id);
@@ -134,6 +134,8 @@
     BX.offerPerk(S);
     stock(S);
   };
+  // Levels cost more for a hand that already has many. Several at once are a little cheaper.
+  BX.levelCost = (S, id, levels) => levels * (RULES.levelCost + Math.floor(S.hands[id].lv / RULES.levelRise)) - (levels > 1 ? RULES.packDiscount : 0);
   // The most played hand type; the higher level decides a tie.
   BX.favouriteHand = S => Object.keys(S.hands).reduce((a, b) => (S.hands[b].played - S.hands[a].played || S.hands[b].lv - S.hands[a].lv) > 0 ? b : a);
   function stock(S) {
@@ -152,7 +154,7 @@
       const taken = shop.filter(o => o.t === 'level').map(o => o.id);
       const id = i === 0 && BX.perkCount(S, 'favourite') ? BX.favouriteHand(S) : BX.pickWeighted(S, types.filter(t => !taken.includes(t)), t => 1 + Math.min(8, S.hands[t].played * 0.7));
       const levels = BX.rnd(S) < RULES.packChance ? RULES.packLevels : 1;
-      shop.push({ t: 'level', id, levels, cost: levels > 1 ? RULES.packCost : RULES.levelCost });
+      shop.push({ t: 'level', id, levels, cost: BX.levelCost(S, id, levels) });
     }
     for (let i = 0; i < 3 + BX.perkCount(S, 'cards'); i++) {
       const taken = shop.filter(o => o.t === 'up').map(o => o.id);
