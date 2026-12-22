@@ -25,7 +25,8 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 - A hand level costs $2, plus $1 for every 5 levels the hand type already has. Three levels at once are $1 cheaper.
 - Every 10th level of a hand type adds +0.1 exp. Otherwise exp comes only from rare and legendary jokers and the rare Power Rune card upgrade.
 - Decks: beating 15 bosses with one (`unlockAt`) unlocks the next, in the order of the list in `js/content.js`. The run then goes on as usual. Bosses that couldn't hurt a deck (The Rust without ♦) don't appear with it. Jokers that come with a deck can't be sold.
-- Card upgrades stack without limit on the same card.
+- Card upgrades stack without limit on the same card, and Duplicate copies all of them. Going over the top with this is meant to be possible.
+- Magnet only orders the draw pile at the start of a boss. Mentor levels the hand type after the hand has scored, so the preview stays right.
 - Each shop offers one random permanent upgrade, which rerolls don't change. All of them in every shop was too easy.
 - Numbers are never covered by effects, and every scoring step can be found in the score log.
 - Dragging cards changes only the current hand; newly drawn cards are sorted in again.

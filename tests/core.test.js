@@ -72,6 +72,30 @@ test('card upgrades all stack on one card', () => {
   assert.equal(r.exp, '1.06');
   assert.equal(r.mult, B.fmt(((2 + 4) * 1.96 + 4) * 1.96));
 });
+test('magnets are drawn first, also on copies, and more magnets come earlier', () => {
+  const S = BX.newRun(11), up = (id, c) => BX.UPGRADES_BY_ID[id].apply(c, S), [a, b] = S.deck;
+  up('magnet', a); for (let i = 0; i < 9; i++) up('copy', a);
+  up('magnet', b); up('magnet', b);
+  S.next = { n: 2, id: 'wall' }; BX.startBoss(S);
+  assert.equal(S.hand.length, 8);
+  assert.ok(S.hand.includes(b.id));
+  assert.ok(BX.cards(S, S.hand).every(c => c.up.magnet));
+  assert.ok(BX.cards(S, S.draw.slice(-3)).every(c => c.up.magnet));   // the other three come next
+  assert.equal(new Set([...S.hand, ...S.draw]).size, S.deck.length);
+});
+test('mentors left in hand level up the played type after it scores', () => {
+  const S = run(), m = C('2c', { mentor: 2 }), pair = cs('9s 9h');
+  BX.scoreHand(S, pair, [m], true);
+  assert.equal(S.hands.pair.lv, 1);
+  assert.equal(score(S, pair, [m]), '56');
+  assert.equal(S.hands.pair.lv, 3);
+  BX.scoreHand(S, [...pair, m], []);                    // played, not held: nothing
+  assert.equal(S.hands.pair.lv, 3);
+  BX.scoreHand(S, cs('9s 9s 9s 9s 2s'), [m, C('3c', { mentor: 1 })]);
+  assert.deepEqual([S.hands.four.lv, S.hands.flush.lv, S.hands.pair.lv], [4, 4, 3]);
+  S.boss.id = 'frost'; BX.scoreHand(S, pair, [m]);      // disabled by the boss
+  assert.equal(S.hands.pair.lv, 3);
+});
 test('growth upgrade is permanent, previews change nothing', () => {
   const S = run(['snowball']), c = C('9s', { grow: 5 });
   BX.scoreHand(S, [c], [], true);

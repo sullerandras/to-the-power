@@ -294,6 +294,12 @@
     let score = B.floor(B.mul(chips, B.pow(mult, exp)));
     const repeated = boss.noRepeat && S.usedTypes.includes(BX.handKey(ev));
     if (repeated) { score = B.of(0); step(bossWho, 'note', 'repeated hand type scores 0', '', ''); }
+    // Mentor cards left in hand raise the played type for the next hand. A combined hand (four of a kind + flush) raises both.
+    if (!dry) held.filter(c => c.up.mentor && !BX.isDebuffed(S, c)).forEach(c => ev.names.forEach(t => {
+      const n = c.up.mentor, h = S.hands[t], b = h.lv;
+      h.lv += n;
+      step({ id: c.id, name: `${BX.cardName(c)} (in hand), ${BX.HANDS[t].name}` }, 'grow', `+${n} level${n > 1 ? 's' : ''}`, b, h.lv);
+    }));
     return { type: ev.type, names: ev.names, lv, ev, steps, score, repeated, money, chips: dry ? '' : B.fmt(chips), mult: dry ? '' : B.fmt(mult), exp: dry ? '' : num(exp) };
   };
 })(globalThis.BX = globalThis.BX || {});

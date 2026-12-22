@@ -45,7 +45,9 @@
     S.plays = Math.max(1, RULES.plays + BX.perkCount(S, 'play') + (m.plays || 0));
     S.discards = Math.max(0, RULES.discards + BX.perkCount(S, 'discard') + (m.discards || 0));
     S.playsUsed = 0; S.usedTypes = []; S.hand = [];
-    S.draw = BX.shuffle(S, S.deck.map(c => c.id));
+    // Cards are drawn from the end, so the ones with the most magnets go there.
+    const magnets = c => c.up.magnet || 0;
+    S.draw = BX.cards(S, BX.shuffle(S, S.deck.map(c => c.id))).sort((a, b) => magnets(a) - magnets(b)).map(c => c.id);
     S.log.push({ n: S.boss.n, id: S.boss.id, target: S.target, score: S.score, state: 'now', hands: [] });
     refill(S);
   };
