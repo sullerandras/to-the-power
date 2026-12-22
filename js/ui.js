@@ -3,7 +3,7 @@
   'use strict';
   const { B, RULES } = BX, $ = id => document.getElementById(id);
   const SAVE = 'to-the-power.run', PREFS = 'to-the-power.prefs';
-  const V = { sel: new Set(), anim: null, tab: 'log', open: new Set(), picker: null, confirm: null, last: null };
+  const V = { sel: new Set(), anim: null, tab: 'log', open: new Set(), picker: null, confirm: null, last: null, joker: null };
   let prefs = { speed: 'normal', best: 0, bestHand: null }, S;
 
   /* ---------- Saving ---------- */
@@ -28,6 +28,11 @@
   };
   const bossHTML = (id, n) => `<div class="boss"><img src="assets/bosses/${id}.svg" alt=""><div><div class="dim">Boss ${n}</div><h2>${BX.BOSSES_BY_ID[id].name}</h2></div></div>`;
 
+  // Record, speed and new run: in the left panel on wide screens, in the menu on phones (CSS shows one of them).
+  const footHTML = () => `<div class="foot"><div><span class="dim">Record:</span> ${prefs.best ? `boss ${prefs.best} beaten` : 'none yet'}${prefs.bestHand ? `<br><span class="dim">Best hand:</span> ${B.fmt(prefs.bestHand)}` : ''}</div>
+        <label>Scoring speed <select class="speed">${['slow', 'normal', 'fast', 'instant'].map(x => `<option value="${x}" ${x === prefs.speed ? 'selected' : ''}>${x[0].toUpperCase() + x.slice(1)}</option>`).join('')}</select></label>
+        <button data-act="new">${V.confirm === 'new' ? 'Abandon this run?' : 'New run'}</button></div>`;
+
   /* ---------- Left ---------- */
   function drawLeft() {
     const score = V.anim ? V.anim.scoreBefore : S.score, s = B.fmt(score);
@@ -40,12 +45,20 @@
         <div class="bar"><i id="bar" style="width:${pct}%"></i></div></div>
       <div class="stats"><div>Plays<b class="chips">${S.plays}</b></div><div>Discards<b class="mult">${S.discards}</b></div>
         <div>Money<b class="money">$${V.anim ? V.anim.money : S.money}</b></div><div>Cards left<b>${S.draw.length}<span class="dim" style="font-size:15px"> / ${S.deck.length}</span></b></div></div>
-      <div class="foot"><div><span class="dim">Record:</span> ${prefs.best ? `boss ${prefs.best} beaten` : 'none yet'}${prefs.bestHand ? `<br><span class="dim">Best hand:</span> ${B.fmt(prefs.bestHand)}` : ''}</div>
-        <label>Scoring speed <select id="speed">${['slow', 'normal', 'fast', 'instant'].map(x => `<option value="${x}" ${x === prefs.speed ? 'selected' : ''}>${x[0].toUpperCase() + x.slice(1)}</option>`).join('')}</select></label>
-        <button data-act="new">${V.confirm === 'new' ? 'Abandon this run?' : 'New run'}</button></div>`;
+      ${footHTML()}<button class="compact" data-act="menu">Menu</button>`;
   }
 
   /* ---------- Jokers ---------- */
+  const jokerInfo = j => {
+    const d = BX.joker(j.id), copying = d.copyRight ? BX.activeJokers(S).find(a => a.inst.uid === j.uid) : null;
+    return BX.jokerText(d, j.v) + (d.copyRight ? ` (${copying && copying.def.fx ? `now ${copying.def.name}` : 'nothing to copy now'})` : '');
+  };
+  const jokerTools = (j, i, dis) => {
+    const name = BX.joker(j.id).name;
+    return `<div class="tools"><button data-act="left" data-uid="${j.uid}" aria-label="Move ${name} left" ${i ? dis : 'disabled'}>◀</button>
+        <button data-act="sell" data-uid="${j.uid}" ${dis}>${V.confirm === j.uid ? 'Really sell?' : `Sell $${BX.sellPrice(j)}`}</button>
+        <button data-act="right" data-uid="${j.uid}" aria-label="Move ${name} right" ${i < S.jokers.length - 1 ? dis : 'disabled'}>▶</button></div>`;
+  };
   function drawJokers() {
     const jokers = V.anim ? V.anim.jokers : S.jokers;
     const active = new Set(BX.activeJokers(S).map(a => a.inst.uid));
@@ -53,13 +66,11 @@
       const j = jokers[i];
       if (!j) return '<div class="joker empty">Joker slot</div>';
       const d = BX.joker(j.id), dis = V.anim ? 'disabled' : '';
-      const copying = d.copyRight ? BX.activeJokers(S).find(a => a.inst.uid === j.uid) : null;
       return `<div class="joker ${active.has(j.uid) ? '' : 'muted'}" data-id="${j.uid}" draggable="true" data-list="jokers"><div class="pop"></div>
         <img src="assets/jokers/${d.id}.svg" alt="" draggable="false"><h3 class="${d.rarity}">${d.name}</h3>
-        <p>${BX.jokerText(d, j.v)}${d.copyRight ? ` (${copying && copying.def.fx ? `now ${copying.def.name}` : 'nothing to copy now'})` : ''}</p>
-        <div class="tools"><button data-act="left" data-uid="${j.uid}" aria-label="Move ${d.name} left" ${i ? dis : 'disabled'}>◀</button>
-        <button data-act="sell" data-uid="${j.uid}" ${dis}>${V.confirm === j.uid ? 'Really sell?' : `Sell $${BX.sellPrice(j)}`}</button>
-        <button data-act="right" data-uid="${j.uid}" aria-label="Move ${d.name} right" ${i < S.jokers.length - 1 ? dis : 'disabled'}>▶</button></div></div>`;
+        <p>${jokerInfo(j)}</p>
+        ${jokerTools(j, i, dis)}
+        <button class="peek compact" data-act="joker" data-uid="${j.uid}" aria-label="${d.name}: details"></button></div>`;
     }).join('');
   }
 
@@ -78,6 +89,8 @@
       <div class="eq">${val('chips', 'chips')}<span class="op">×</span>${val('mult', 'mult')}<span class="op">^</span>${val('exp', 'exp')}<span class="op">=</span>${val('score', '')}</div></div>`;
   }
   function drawCenter() {
+    $('center').style.setProperty('--n', Math.max(RULES.handSize, S.hand.length));   // phones size and arrange the cards by these
+    $('center').style.setProperty('--cols', Math.ceil(Math.max(RULES.handSize, S.hand.length) / 2));
     if (!V.anim && S.phase === 'won') return drawWon();
     if (!V.anim && S.phase === 'over') return drawOver();
     if (!V.anim && S.phase === 'shop') return drawShop();
@@ -157,13 +170,20 @@
         <div class="deck">${sortedDeck().map(c => cardHTML(c, { cls: inDraw.has(c.id) ? '' : 'gone' })).join('')}</div>`;
     }
     const top = $('right').scrollTop;
-    $('right').innerHTML = `<div class="tabs" role="tablist">${tab('log', 'Score log')}${tab('hands', 'Hands')}${tab('deck', 'Deck')}</div>${body}`;
+    $('right').innerHTML = `<div class="tabs" role="tablist">${tab('log', 'Score log')}${tab('hands', 'Hands')}${tab('deck', 'Deck')}<button class="compact" data-act="menu" aria-label="Close menu">✕</button></div>${body}${footHTML()}`;
     $('right').scrollTop = top;
   }
   const sortedDeck = () => S.deck.slice().sort((a, b) => a.s - b.s || b.r - a.r || a.id - b.id);
 
   function drawModal() {
-    const p = V.picker;
+    const p = V.picker, at = jokerAt(V.joker);
+    if (!p && at >= 0) {
+      const j = S.jokers[at], d = BX.joker(j.id);
+      $('modal').innerHTML = `<div class="veil" data-act="closeJoker"><div class="sheet jokerinfo" role="dialog" aria-modal="true" aria-label="${d.name}">
+        <img src="assets/jokers/${d.id}.svg" alt=""><div><h2>${d.name}</h2><span class="rarity ${d.rarity}">${BX.RARITIES[d.rarity].name}</span></div>
+        <p>${jokerInfo(j)}</p>${jokerTools(j, at, '')}<button data-act="closeJoker">Close</button></div></div>`;
+      return;
+    }
     if (!p) { $('modal').innerHTML = ''; return; }
     const u = BX.UPGRADES_BY_ID[S.shop[p.i].id], grid = document.querySelector('.picker .deck'), top = grid ? grid.scrollTop : 0;
     $('modal').innerHTML = `<div class="veil"><div class="sheet picker" role="dialog" aria-modal="true" aria-label="${u.name}"><div><h2>${u.name}</h2>
@@ -227,7 +247,11 @@
     S[list] = BX.move(S[list], from, to);
   };
   const jokerAt = uid => S.jokers.findIndex(j => j.uid === uid);
-  function newRun() { S = BX.newRun(); V.sel.clear(); V.open.clear(); V.last = null; V.picker = null; }
+  const menu = open => document.body.classList.toggle('menu', open);
+  function newRun() {
+    menu(false); V.joker = null;
+    S = BX.newRun(); V.sel.clear(); V.open.clear(); V.last = null; V.picker = null;
+  }
 
   const ACTIONS = {
     card(d) { const id = +d.id; if (V.sel.has(id)) V.sel.delete(id); else if (V.sel.size < RULES.maxSelect) V.sel.add(id); },
@@ -236,7 +260,7 @@
     sort(d) { BX.sortHand(S, d.by); },
     left(d) { const i = jokerAt(d.uid); reorder('jokers', i, i - 1); },
     right(d) { const i = jokerAt(d.uid); reorder('jokers', i, i + 1); },
-    sell(d) { if (V.confirm === d.uid) { BX.sell(S, d.uid); V.confirm = null; } else V.confirm = d.uid; },
+    sell(d) { if (V.confirm === d.uid) { BX.sell(S, d.uid); V.confirm = V.joker = null; } else V.confirm = d.uid; },
     new() { if (S.phase === 'over' || V.confirm === 'new') { newRun(); V.confirm = null; } else V.confirm = 'new'; },
     shop() { BX.enterShop(S); V.last = null; },
     reroll() { BX.reroll(S); },
@@ -250,18 +274,21 @@
     apply() { if (BX.buy(S, V.picker.i, [...V.picker.sel])) V.picker = null; },
     next() { BX.nextBoss(S); V.sel.clear(); },
     tab(d) { V.tab = d.tab; },
+    menu() { menu(); return false; },
+    joker(d) { V.joker = d.uid; }, closeJoker() { V.joker = null; },
   };
   function act(e) {
     const t = e.target.closest('[data-act]');
-    if (!t || t.disabled) return;
+    if (!t || t.disabled || (t.matches('.veil') && e.target !== t)) return;   // only the backdrop itself closes
     const name = t.dataset.act;
-    if (V.anim && name !== 'skip') return;
+    if (V.anim && !['skip', 'menu'].includes(name)) return;
     if (!['sell', 'new'].includes(name)) V.confirm = null;
     if (ACTIONS[name](t.dataset) === false || name === 'play') return;
     save(); draw();
   }
   document.addEventListener('click', act);
-  document.addEventListener('change', e => { if (e.target.id === 'speed') { prefs.speed = e.target.value; save(); } });
+  $('shade').addEventListener('click', () => menu(false));
+  document.addEventListener('change', e => { if (e.target.matches('.speed')) { prefs.speed = e.target.value; save(); } });
   document.addEventListener('toggle', e => {
     const key = e.target.dataset && e.target.dataset.key;
     if (!key || e.target.open === V.open.has(key)) return;
@@ -274,6 +301,8 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const onCard = e.target.matches('.card[data-act]');
     if (onCard && e.key === ' ') { e.preventDefault(); return act(e); }
+    if (e.key === 'Escape' && document.body.classList.contains('menu')) return menu(false);
+    if (V.joker) { if (e.key === 'Escape') { V.joker = null; draw(); } return; }
     if (V.picker) { if (e.key === 'Escape') { V.picker = null; draw(); } else if (onCard && e.key === 'Enter') act(e); return; }
     if (e.target.matches('button, select, summary') || S.phase !== 'play') return;
     if (V.anim) { if (e.key === 'Enter') ACTIONS.skip(); return; }

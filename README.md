@@ -29,4 +29,4 @@ Balance, from the first real playthrough (flush at level 13, boss 16 reached, fe
 - Targets that climb faster from around boss 5, tuned with a simulated player that sticks to flushes.
 - Check whether piling upgrades onto one card is too strong.
 
-Later: sound, consumable cards, booster packs, unlocks, phone layout.
+Later: sound, consumable cards, booster packs, unlocks.
