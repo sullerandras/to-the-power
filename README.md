@@ -2,7 +2,9 @@
 
 A poker roguelike where each hand scores **chips × mult ^ exp**. Beat an endless line of bosses.
 
-Open `index.html` in a browser. Nothing to install. To put it online, upload `index.html`, `sw.js`, `manifest.webmanifest`, `js`, `css` and `assets` to any web host.
+**Play it now: https://sullerandras.github.io/to-the-power/** (GitHub Pages publishes every push to `master` there, usually within a few minutes)
+
+Or open `index.html` in a browser. Nothing to install. To put it on another web host, upload `index.html`, `sw.js`, `manifest.webmanifest`, `js`, `css` and `assets`.
 
 On a phone, use Menu > Full screen, or open it from its web address and choose "Add to Home Screen" in the browser to start it like an app.
 
