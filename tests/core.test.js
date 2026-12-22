@@ -86,6 +86,24 @@ test('every joker works in every trigger without breaking the run', () => {
     assert.ok(!BX.jokerText(j).includes('{'), j.id);
   }
 });
+test('growing jokers: shop text has no current value, owned text does', () => {
+  const grow = BX.JOKERS.filter(j => j.v !== undefined);
+  assert.equal(grow.length, 6);
+  for (const j of grow) {
+    assert.ok(!BX.jokerText(j).includes('now'), j.id);
+    assert.ok(BX.jokerText(j, 0.5).endsWith('(now +0.5)'), j.id);
+    if (j.v) assert.ok(BX.jokerText(j).startsWith(`+${j.v} exp`), j.id);
+  }
+});
+test('new cards are sorted in, even after moving cards by hand', () => {
+  const S = BX.newRun(5);
+  BX.sortHand(S, 'suit');
+  S.hand = BX.move(S.hand, 0, 6);
+  BX.discard(S, S.hand.slice(0, 3));
+  const got = S.hand.slice();
+  BX.sortHand(S, 'suit');
+  assert.deepEqual(got, S.hand);
+});
 test('a saved run reloads and continues identically', () => {
   const S = BX.newRun(7), T = JSON.parse(JSON.stringify(S));
   for (const x of [S, T]) { BX.discard(x, x.hand.slice(0, 3)); BX.play(x, x.hand.slice(0, 5)); }

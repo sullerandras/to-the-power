@@ -12,7 +12,8 @@
      if:  see CONDITIONS in core.js; use test: x => ... for anything unusual
      do:  chips, mult, xmult, exp, money, grow (adds to the joker's own stored value v)
           Each can be a number, 'v' (the stored value) or a function of x.
-   v:     starting stored value.   {v} in the text shows the current one.
+   v:     starting stored value. Once owned, the current one is added to the text as "(now +…)".
+   shopText: wording before it is bought, if different (use it when v starts above 0).
    mods:  passive rules: handSize, plays, discards, reroll, four, allScore, interestMax      */
 (function (BX) {
   'use strict';
@@ -60,8 +61,8 @@
     { id: 'encore', name: 'Encore', text: 'Retrigger every scoring card on your last play', fx: [{ on: 'retrigger', if: { lastPlay: true }, do: { times: 1 } }] },
     { id: 'pockets', name: 'Deep Pockets', text: '+1 hand size', mods: { handSize: 1 } },
     { id: 'workhorse', name: 'Workhorse', text: '+1 play for each boss', mods: { plays: 1 } },
-    { id: 'snowball', name: 'Snowball', text: 'Gains +1 mult for each hand played (now +{v})', v: 0, fx: [{ on: 'play', do: { grow: 1 } }, { on: 'hand', do: { mult: 'v' } }] },
-    { id: 'mason', name: 'Stonemason', text: 'Gains +2 chips for each card scored (now +{v})', v: 0, fx: [{ on: 'card', do: { grow: 2 } }, { on: 'hand', do: { chips: 'v' } }] },
+    { id: 'snowball', name: 'Snowball', text: 'Gains +1 mult for each hand you play while you have it', v: 0, fx: [{ on: 'play', do: { grow: 1 } }, { on: 'hand', do: { mult: 'v' } }] },
+    { id: 'mason', name: 'Stonemason', text: 'Gains +2 chips for each card scored while you have it', v: 0, fx: [{ on: 'card', do: { grow: 2 } }, { on: 'hand', do: { chips: 'v' } }] },
     { id: 'shark', name: 'Loan Shark', text: '+2 mult for every $5 you have', fx: [{ on: 'hand', do: { mult: x => 2 * Math.max(0, Math.floor(x.S.money / 5)) } }] },
     { id: 'blacktie', name: 'Black Tie', text: '×2 mult if every played card is ♠ or ♣', fx: [{ on: 'hand', if: { allSuits: [SPADE, CLUB] }, do: { xmult: 2 } }] },
     { id: 'redcarpet', name: 'Red Carpet', text: '×2 mult if every played card is ♥ or ♦', fx: [{ on: 'hand', if: { allSuits: [HEART, DIAMOND] }, do: { xmult: 2 } }] },
@@ -69,7 +70,7 @@
     { id: 'everyone', name: 'Group Photo', text: 'Every played card scores', mods: { allScore: true } },
     { id: 'student', name: 'Star Student', text: '+2 mult for each level of the played hand', fx: [{ on: 'hand', do: { mult: x => 2 * x.lv } }] },
     { id: 'coupon', name: 'Coupon Clipper', text: 'Shop rerolls cost $2 less', mods: { reroll: -2 } },
-    { id: 'spring', name: 'Spring Cleaner', text: 'Gains +1 mult for every 2 cards discarded (now +{v})', v: 0, fx: [{ on: 'discard', do: { grow: x => x.count / 2 } }, { on: 'hand', do: { mult: 'v' } }] },
+    { id: 'spring', name: 'Spring Cleaner', text: 'Gains +1 mult for every 2 cards you discard while you have it', v: 0, fx: [{ on: 'discard', do: { grow: x => x.count / 2 } }, { on: 'hand', do: { mult: 'v' } }] },
   ];
 
   const rare = [
@@ -81,15 +82,15 @@
     { id: 'kaleidoscope', name: 'Kaleidoscope', text: 'Each scoring card gives ×1.2 mult per different kind of upgrade on it', fx: [{ on: 'card', do: { xmult: x => 1.2 ** kinds(x.card) } }] },
     { id: 'intern', name: 'Power Intern', text: '+0.1 exp', fx: [{ on: 'hand', do: { exp: 0.1 } }] },
     { id: 'pilot', name: 'Ace Pilot', text: 'Each scoring Ace gives +0.04 exp', fx: [{ on: 'card', if: { rank: [14] }, do: { exp: 0.04 } }] },
-    { id: 'slowburn', name: 'Slow Burn', text: 'Gains +0.02 exp for each boss beaten (now +{v})', v: 0.04, fx: [{ on: 'boss', do: { grow: 0.02 } }, { on: 'hand', do: { exp: 'v' } }] },
+    { id: 'slowburn', name: 'Slow Burn', text: 'Gains +0.02 exp for each boss you beat while you have it', shopText: '+0.04 exp. Gains +0.02 more for each boss you beat while you have it', v: 0.04, fx: [{ on: 'boss', do: { grow: 0.02 } }, { on: 'hand', do: { exp: 'v' } }] },
     { id: 'finale', name: 'Grand Finale', text: '+0.25 exp on your last play', fx: [{ on: 'hand', if: { lastPlay: true }, do: { exp: 0.25 } }] },
     { id: 'purist', name: 'Purist', text: '+0.15 exp if 5 cards score', fx: [{ on: 'hand', if: { minScoring: 5 }, do: { exp: 0.15 } }] },
   ];
 
   const legendary = [
     { id: 'theorem', name: 'The Theorem', text: '+0.3 exp', fx: [{ on: 'hand', do: { exp: 0.3 } }] },
-    { id: 'ouroboros', name: 'Ouroboros', text: 'Gains +0.005 exp each time a card is retriggered (now +{v})', v: 0.1, fx: [{ on: 'retriggered', do: { grow: 0.005 } }, { on: 'hand', do: { exp: 'v' } }] },
-    { id: 'infinity', name: 'Infinity', text: 'Gains +0.05 exp when a boss is beaten in one play (now +{v})', v: 0.1, fx: [{ on: 'boss', if: { test: x => x.S.playsUsed === 1 }, do: { grow: 0.05 } }, { on: 'hand', do: { exp: 'v' } }] },
+    { id: 'ouroboros', name: 'Ouroboros', text: 'Gains +0.005 exp each time a card is retriggered while you have it', shopText: '+0.1 exp. Gains +0.005 more each time a card is retriggered while you have it', v: 0.1, fx: [{ on: 'retriggered', do: { grow: 0.005 } }, { on: 'hand', do: { exp: 'v' } }] },
+    { id: 'infinity', name: 'Infinity', text: 'Gains +0.05 exp each time you beat a boss in one play while you have it', shopText: '+0.1 exp. Gains +0.05 more each time you beat a boss in one play while you have it', v: 0.1, fx: [{ on: 'boss', if: { test: x => x.S.playsUsed === 1 }, do: { grow: 0.05 } }, { on: 'hand', do: { exp: 'v' } }] },
     { id: 'professor', name: 'The Professor', text: '+0.1 exp, and +0.02 more for each level of the played hand', fx: [{ on: 'hand', do: { exp: x => 0.1 + 0.02 * x.lv } }] },
     { id: 'polymath', name: 'Polymath', text: 'Each scoring card with 2 or more kinds of upgrade gives +0.08 exp', fx: [{ on: 'card', if: { test: x => kinds(x.card) >= 2 }, do: { exp: 0.08 } }] },
   ];
@@ -97,5 +98,6 @@
   BX.JOKERS = Object.entries({ common, uncommon, rare, legendary })
     .flatMap(([rarity, list]) => list.map(j => ({ ...j, rarity, cost: j.cost || BX.RARITIES[rarity].cost })));
   BX.JOKERS_BY_ID = Object.fromEntries(BX.JOKERS.map(j => [j.id, j]));
-  BX.jokerText = (def, v) => def.text.replace('{v}', BX.num(v === undefined ? def.v || 0 : v));
+  // Pass the stored value for an owned joker; leave it out in the shop.
+  BX.jokerText = (def, v) => (v === undefined ? def.shopText || def.text : def.text + (def.v === undefined ? '' : ` (now +${BX.num(v)})`));
 })(globalThis.BX = globalThis.BX || {});

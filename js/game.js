@@ -44,7 +44,6 @@
   }
   BX.sortHand = (S, by = S.sort) => {
     S.sort = by;
-    if (by === 'manual') return;
     const key = by === 'suit' ? c => c.s * -100 + c.r : c => c.r * 10 - c.s;
     S.hand = BX.cards(S, S.hand).sort((a, b) => key(b) - key(a)).map(c => c.id);
   };

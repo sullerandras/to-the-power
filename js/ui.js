@@ -84,7 +84,7 @@
     const problem = BX.playProblem(S, [...V.sel]), a = V.anim;
     const hand = a ? a.held : BX.cards(S, S.hand);
     $('center').innerHTML = `${formulaHTML()}
-      <div id="table" class="row">${a ? a.played.map(c => cardHTML(c, { pop: true })).join('') : `<span class="hint">${V.sel.size && problem ? problem : 'Select up to 5 cards, then play or discard them. Drag cards to change the order they score in.'}</span>`}</div>
+      <div id="table" class="row">${a ? a.played.map(c => cardHTML(c, { pop: true })).join('') : `<span class="hint">${V.sel.size && problem ? problem : 'Select up to 5 cards to play or discard. Drag cards to change their scoring order.'}</span>`}</div>
       <div id="hand" class="row">${hand.map(c => cardHTML(c, a ? { pop: true } : { cls: V.sel.has(c.id) ? 'sel' : '', act: 'card', drag: true, pop: true })).join('')}</div>
       <div class="actions">${a ? '<button class="primary" data-act="skip">Skip to result</button>' : `
         <button class="primary" data-act="play" ${problem ? 'disabled' : ''}>Play hand</button>
@@ -225,7 +225,6 @@
   const reorder = (list, from, to) => {
     if (from < 0 || to < 0 || from === to) return;
     S[list] = BX.move(S[list], from, to);
-    if (list === 'hand') S.sort = 'manual';
   };
   const jokerAt = uid => S.jokers.findIndex(j => j.uid === uid);
   function newRun() { S = BX.newRun(); V.sel.clear(); V.open.clear(); V.last = null; V.picker = null; }
@@ -308,6 +307,7 @@
   prefs = { ...prefs, ...load(PREFS) };
   const saved = load(SAVE);
   if (saved && saved.version === 1) S = saved; else newRun();
+  if (S.sort === 'manual') BX.sortHand(S, 'suit');   // runs saved before dragging stopped switching sorting off
   BX.debug = () => S;   // handy in the browser console
   draw();
 })(globalThis.BX = globalThis.BX || {});
