@@ -43,10 +43,8 @@ function shop(S) {
         BX.buy(S, i, S.deck.slice().sort((a, b) => Object.keys(b.up).length - Object.keys(a.up).length || b.r - a.r).slice(0, u.pick).map(c => c.id));
       }
     }
-    if (PERKS) {   // more slots once they are full, then a bigger hand (up to 11, to keep this fast)
-      if (BX.freeSlots(S) <= 0) BX.buyPerk(S, 'slot');
-      else if (BX.perkCount(S, 'hand') < 3) BX.buyPerk(S, 'hand');
-    }
+    // A bigger hand only up to 11 cards, to keep this fast.
+    if (PERKS && !(S.special.id === 'hand' && BX.perkCount(S, 'hand') >= 3)) BX.buyPerk(S);
     if (S.money < BX.rerollCost(S) + 8 || !BX.reroll(S)) break;
   }
   // additive jokers first, multipliers and exp last

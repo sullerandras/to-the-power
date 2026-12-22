@@ -57,11 +57,19 @@
   ];
   BX.UPGRADES_BY_ID = Object.fromEntries(BX.UPGRADES.map(u => [u.id, u]));
 
-  /* Permanent upgrades: in every shop, any number of times. The price rises by `rise` with each one bought.
-     S.perks counts them. */
+  /* Permanent upgrades: each shop offers one at random, and it lasts for the rest of the run. S.perks counts them.
+     The price rises by `rise` with each one bought. max: how many you can buy (no limit if left out).
+     What they do is in game.js; look for perkCount. */
   BX.PERKS = [
-    { id: 'hand', icon: '✋+1', kind: 'chips', name: 'Bigger Hand', text: '+1 hand size', cost: 12, rise: 8 },
+    { id: 'hand', icon: '✋+1', kind: 'chips', name: 'Bigger Hand', text: '+1 hand size', cost: 12, rise: 6 },
     { id: 'slot', icon: '▢+1', kind: 'exp', name: 'Extra Slot', text: '+1 joker slot', cost: 15, rise: 10 },
+    { id: 'discard', icon: '🗑+1', kind: 'mult', name: 'Second Thoughts', text: '+1 discard for each boss', cost: 10, rise: 6 },
+    { id: 'play', icon: '▶+1', kind: 'chips', name: 'Overtime', text: '+1 play for each boss', cost: 14, rise: 10 },
+    { id: 'slow', icon: '−1', kind: 'held', name: 'Head Start', text: 'Targets grow later: each boss has the target of the boss before it', cost: 12, rise: 8 },
+    { id: 'favourite', icon: '★', kind: 'exp', name: 'Specialist', text: 'Every shop and reroll offers levels for your most played hand', cost: 10, rise: 0, max: 1 },
+    { id: 'cards', icon: '+1', kind: 'note', name: 'Workshop', text: 'Every shop offers 1 more card upgrade', cost: 10, rise: 0, max: 1 },
+    { id: 'jokers', icon: '+1', kind: 'note', name: 'Talent Scout', text: 'Every shop offers 1 more joker', cost: 10, rise: 0, max: 1 },
+    { id: 'reroll', icon: '−$2', kind: 'money', name: 'Regular Customer', text: 'Shop rerolls cost $2 less', cost: 10, rise: 0, max: 1 },
   ];
   BX.PERKS_BY_ID = Object.fromEntries(BX.PERKS.map(p => [p.id, p]));
 

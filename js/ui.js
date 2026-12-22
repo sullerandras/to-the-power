@@ -146,17 +146,20 @@
       return `<div class="offer ${o.sold ? 'sold' : ''}">${pic}<div class="body"><h4>${name}</h4>${sub}<p>${text}</p>
         <button class="buy" data-act="buy" data-i="${i}" ${why ? 'disabled' : ''} title="${why || ''}">${o.sold ? 'Sold' : why === 'No free joker slot' ? 'Slots full' : why === 'Deck too small' ? why : `Buy $${o.cost}`}</button></div></div>`;
     };
-    const group = (t, title) => `${title ? `<h3 class="kind">${title}</h3>` : ''}<div class="offers">${S.shop.map((o, i) => (o.t === t ? offer(o, i) : '')).join('')}</div>`;
+    const group = (t, title) => `${title ? `<h3 class="kind">${title}</h3>` : ''}<div class="offers ${S.shop.filter(o => o.t === t).length > 3 ? 'four' : ''}">${S.shop.map((o, i) => (o.t === t ? offer(o, i) : '')).join('')}</div>`;
     const n = S.next, b = BX.BOSSES_BY_ID[n.id], cost = BX.rerollCost(S), bossCost = BX.bossRerollCost(S);
-    const perk = p => {
-      const cost = BX.perkCost(S, p.id), now = { hand: `now ${BX.handSize(S)}`, slot: `now ${RULES.jokerSlots + BX.perkCount(S, 'slot')}` }[p.id];
-      return `<div class="offer perk"><div class="icon ${p.kind}">${p.icon}</div><div class="body"><h4>${p.name}</h4><p>${p.text}${now ? ` (${now})` : ''}</p>
-        <button class="buy" data-act="perk" data-id="${p.id}" ${S.money < cost ? 'disabled title="Not enough money"' : ''}>Buy $${cost}</button></div></div>`;
+    const perkHTML = () => {
+      const { id, sold } = S.special, p = BX.PERKS_BY_ID[id], price = BX.perkCost(S, id);
+      const now = { hand: BX.handSize(S), slot: RULES.jokerSlots + BX.perkCount(S, 'slot') }[id];
+      const have = BX.PERKS.filter(q => BX.perkCount(S, q.id)).map(q => `<span title="${q.text}">${q.name}${BX.perkCount(S, q.id) > 1 ? ` ×${BX.perkCount(S, q.id)}` : ''}</span>`);
+      return `<div class="offers perks"><div class="offer perk ${sold ? 'sold' : ''}"><div class="icon ${p.kind}">${p.icon}</div><div class="body"><h4>${p.name}</h4><p>${p.text}${now ? ` (now ${now})` : ''}</p>
+        <button class="buy" data-act="perk" ${sold || S.money < price ? `disabled title="${sold ? 'Sold' : 'Not enough money'}"` : ''}>${sold ? 'Sold' : `Buy $${price}`}</button></div></div>
+        ${have.length ? `<p class="have"><b>You have</b> ${have.join(', ')}</p>` : ''}</div>`;
     };
     $('center').innerHTML = `<div class="sheet shophead"><img src="assets/bosses/${n.id}.svg" alt=""><div class="grow1"><h2>Next boss: ${b.name}</h2>
-      <div>Boss ${n.n}, target <b>${B.fmt(BX.target(n.n, n.id))}</b></div><div class="twist">${b.text}</div></div>
+      <div>Boss ${n.n}, target <b>${B.fmt(BX.targetFor(S, n))}</b></div><div class="twist">${b.text}</div></div>
       <button data-act="rerollBoss" ${S.money < bossCost ? 'disabled' : ''}>Change boss $${bossCost}</button><button class="primary" data-act="next">Fight</button></div>
-      <div class="shop"><h3 class="kind">Permanent upgrades (the price rises each time you buy one)</h3><div class="offers perks">${BX.PERKS.map(perk).join('')}</div>
+      <div class="shop"><h3 class="kind">Permanent upgrade (each shop has a different one)</h3>${perkHTML()}
       <div class="shopbar"><h3 class="kind">Jokers</h3><button data-act="reroll" ${S.money < cost ? 'disabled' : ''}>Reroll shop $${cost}</button></div>${group('joker')}${group('level', `Hand levels (every ${RULES.expEvery}th level adds +${RULES.expStep} exp)`)}${group('up', 'Card upgrades (they stack on the same card)')}</div>`;
   }
 
@@ -296,7 +299,7 @@
       const { sel, i } = V.picker, id = +d.id, max = BX.UPGRADES_BY_ID[S.shop[i].id].pick;
       if (sel.has(id)) sel.delete(id); else { if (sel.size >= max) sel.delete([...sel][0]); sel.add(id); }
     },
-    perk(d) { BX.buyPerk(S, d.id); },
+    perk() { BX.buyPerk(S); },
     all() { menu(false); V.all = true; }, closeAll() { V.all = false; },
     cancel() { V.picker = null; },
     apply() { if (BX.buy(S, V.picker.i, [...V.picker.sel])) V.picker = null; },
@@ -376,6 +379,7 @@
   if (saved && saved.version === 1) S = saved; else newRun();
   // Negative jokers existed for a short while: each becomes an extra slot.
   S.jokers.filter(j => j.neg).forEach(j => { delete j.neg; S.perks.slot = BX.perkCount(S, 'slot') + 1; });
+  if (S.phase === 'shop' && !S.special) BX.offerPerk(S);   // saved in a shop from before each had one
   if (S.sort === 'manual') BX.sortHand(S, 'suit');   // runs saved before dragging stopped switching sorting off
   BX.debug = () => S;   // handy in the browser console
   draw();

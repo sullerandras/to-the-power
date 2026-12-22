@@ -123,23 +123,38 @@ test('a saved run reloads and continues identically', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(S)), T);
 });
 const shopWith = (money, jokers = []) => { const S = BX.newRun(4); S.phase = 'won'; BX.enterShop(S); S.money = money; S.jokers = jokers.map((id, i) => ({ uid: 'j' + i, id, v: 0 })); return S; };
-test('bigger hand: draws more cards from the next boss on, and costs more each time', () => {
-  const S = shopWith(100), { cost, rise } = BX.PERKS_BY_ID.hand;
-  assert.ok(BX.buyPerk(S, 'hand')); assert.ok(BX.buyPerk(S, 'hand'));
-  assert.equal(S.money, 100 - 2 * cost - rise);
-  S.next.id = 'thorn'; BX.nextBoss(S);
-  assert.equal(S.hand.length, 10);
+const buyPerk = (S, id) => { S.special = { id, sold: false }; return BX.buyPerk(S); };
+const fight = S => { S.next.id = 'thorn'; BX.nextBoss(S); return S; };
+test('each shop has one permanent upgrade: sold once, kept by rerolls, different in the next shop, max respected', () => {
+  const S = shopWith(1e6), id = S.special.id;
+  BX.reroll(S); assert.equal(S.special.id, id);
+  assert.ok(BX.buyPerk(S)); assert.equal(BX.buyPerk(S), false); assert.equal(S.perks[id], 1);
+  for (let i = 0, last = id; i < 200; i++, last = S.special.id) { BX.offerPerk(S); assert.notEqual(S.special.id, last); S.money = 1e6; assert.ok(BX.buyPerk(S)); }
+  for (const p of BX.PERKS) assert.ok(p.max ? S.perks[p.id] === p.max : S.perks[p.id] > 1, p.id);
+});
+test('permanent upgrades do what they say', () => {
+  const { cost, rise } = BX.PERKS_BY_ID.hand, S = shopWith(1000), before = BX.rerollCost(S);
+  assert.ok(buyPerk(S, 'hand')); assert.ok(buyPerk(S, 'hand'));
+  assert.equal(S.money, 1000 - 2 * cost - rise);
+  for (const id of ['discard', 'play', 'slow', 'cards', 'jokers', 'reroll']) assert.ok(buyPerk(S, id), id);
+  assert.equal(BX.rerollCost(S), before - 2);
+  BX.reroll(S);
+  assert.deepEqual(['joker', 'level', 'up'].map(t => S.shop.filter(o => o.t === t).length), [4, 3, 4]);
+  S.next.n = 9; fight(S);
+  assert.deepEqual([S.hand.length, S.discards, S.plays], [10, 4, 5]);
+  assert.deepEqual(S.target, BX.target(8, 'thorn'));
+  const T = shopWith(100); buyPerk(T, 'discard'); T.next.id = 'desert'; BX.nextBoss(T); assert.equal(T.discards, 0);
 });
 test('an extra slot makes room for one more joker', () => {
   const S = shopWith(500, ['clown', 'pebble', 'twins', 'ladder', 'echo']);
   const joker = id => { S.shop[0] = { t: 'joker', id, cost: 5 }; return BX.buy(S, 0); };
   assert.equal(joker('bond'), false);
-  assert.ok(BX.buyPerk(S, 'slot')); assert.ok(joker('bond')); assert.equal(joker('mirror'), false);
+  assert.ok(buyPerk(S, 'slot')); assert.ok(joker('bond')); assert.equal(joker('mirror'), false);
 });
-test('every shop and every reroll offers levels for the most played hand, without repeats', () => {
+test('Specialist: every shop and every reroll offers levels for the most played hand, without repeats', () => {
   for (let seed = 1; seed < 60; seed++) {
     const S = BX.newRun(seed);
-    S.hands.pair.played = 3; S.hands.fullHouse.played = 4; S.phase = 'won'; BX.enterShop(S); S.money = 100;
+    S.hands.pair.played = 3; S.hands.fullHouse.played = 4; S.perks.favourite = 1; S.phase = 'won'; BX.enterShop(S); S.money = 100;
     for (let i = 0; i < 4; i++, BX.reroll(S)) {
       const ids = S.shop.filter(o => o.t === 'level').map(o => o.id);
       assert.equal(ids[0], 'fullHouse'); assert.equal(new Set(ids).size, 3);
@@ -149,6 +164,6 @@ test('every shop and every reroll offers levels for the most played hand, withou
 test('runs saved before permanent upgrades existed still work', () => {
   const S = shopWith(100, ['clown']); delete S.perks;
   assert.equal(BX.freeSlots(S), 4);
-  assert.ok(BX.buyPerk(S, 'slot')); assert.equal(BX.freeSlots(S), 5);
+  assert.ok(buyPerk(S, 'slot')); assert.equal(BX.freeSlots(S), 5);
   delete S.perks; BX.nextBoss(S); assert.ok(S.hand.length >= 7);
 });

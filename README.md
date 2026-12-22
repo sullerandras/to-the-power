@@ -22,8 +22,7 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 - No small/big blinds: every round is a boss with a twist, forever. The shop shows the next one, and it can be swapped for $10, then $20, $30... (the price resets in the next shop).
 - Every 10th level of a hand type adds +0.1 exp. Otherwise exp comes only from rare and legendary jokers and the rare Power Rune card upgrade.
 - Card upgrades stack without limit on the same card.
-- Permanent upgrades (hand size, joker slot) are in every shop with no limit on how many you buy, so spare money always has a use; the rising price is the limit.
-- Every shop and reroll offers levels for your most played hand.
+- Each shop offers one random permanent upgrade, which rerolls don't change. All of them in every shop was too easy.
 - Numbers are never covered by effects, and every scoring step can be found in the score log.
 - Dragging cards changes only the current hand; newly drawn cards are sorted in again.
 

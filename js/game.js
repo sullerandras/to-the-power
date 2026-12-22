@@ -24,13 +24,16 @@
   BX.card = (S, id) => S.deck.find(c => c.id === id);
   BX.cards = (S, ids) => ids.map(id => BX.card(S, id));
 
+  // Each Head Start moves the climb of the targets back by one boss.
+  BX.targetFor = (S, boss) => BX.target(Math.max(1, boss.n - BX.perkCount(S, 'slow')), boss.id);
+
   BX.startBoss = S => {
     S.boss = S.next; S.next = null; S.phase = 'play';
     const m = BX.mods(S);
-    S.target = BX.target(S.boss.n, S.boss.id);
+    S.target = BX.targetFor(S, S.boss);
     S.score = B.of(0);
-    S.plays = Math.max(1, RULES.plays + (m.plays || 0));
-    S.discards = Math.max(0, RULES.discards + (m.discards || 0));
+    S.plays = Math.max(1, RULES.plays + BX.perkCount(S, 'play') + (m.plays || 0));
+    S.discards = Math.max(0, RULES.discards + BX.perkCount(S, 'discard') + (m.discards || 0));
     S.playsUsed = 0; S.usedTypes = []; S.hand = [];
     S.draw = BX.shuffle(S, S.deck.map(c => c.id));
     S.log.push({ n: S.boss.n, id: S.boss.id, target: S.target, score: S.score, state: 'now', hands: [] });
@@ -116,13 +119,14 @@
     if (S.phase !== 'won') return;
     S.phase = 'shop'; S.rerolls = 0; S.bossRerolls = 0; S.hand = [];
     S.next = chooseBoss(S, S.boss.n + 1);
+    BX.offerPerk(S);
     stock(S);
   };
   // The most played hand type; the higher level decides a tie.
   BX.favouriteHand = S => Object.keys(S.hands).reduce((a, b) => (S.hands[b].played - S.hands[a].played || S.hands[b].lv - S.hands[a].lv) > 0 ? b : a);
   function stock(S) {
     const owned = new Set(S.jokers.map(j => j.id)), shop = [];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 3 + BX.perkCount(S, 'jokers'); i++) {
       const rarity = BX.pickWeighted(S, Object.keys(BX.RARITIES), r => BX.RARITIES[r].weight);
       const pool = BX.JOKERS.filter(j => j.rarity === rarity && !owned.has(j.id));
       if (!pool.length) continue;
@@ -131,15 +135,14 @@
       shop.push({ t: 'joker', id: j.id, cost: j.cost });
     }
     // Hands you actually play turn up more often, so a level 10 is a realistic goal.
-    // The most played one is always the first offer.
     const types = Object.keys(BX.HANDS).filter(t => S.hands[t].played || !['flushFive', 'flushHouse', 'five'].includes(t));
     for (let i = 0; i < 3; i++) {
       const taken = shop.filter(o => o.t === 'level').map(o => o.id);
-      const id = i === 0 ? BX.favouriteHand(S) : BX.pickWeighted(S, types.filter(t => !taken.includes(t)), t => 1 + Math.min(8, S.hands[t].played * 0.7));
+      const id = i === 0 && BX.perkCount(S, 'favourite') ? BX.favouriteHand(S) : BX.pickWeighted(S, types.filter(t => !taken.includes(t)), t => 1 + Math.min(8, S.hands[t].played * 0.7));
       const levels = BX.rnd(S) < RULES.packChance ? RULES.packLevels : 1;
       shop.push({ t: 'level', id, levels, cost: levels > 1 ? RULES.packCost : RULES.levelCost });
     }
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 3 + BX.perkCount(S, 'cards'); i++) {
       const taken = shop.filter(o => o.t === 'up').map(o => o.id);
       const u = BX.pickWeighted(S, BX.UPGRADES.filter(x => !taken.includes(x.id)), x => x.weight);
       shop.push({ t: 'up', id: u.id, cost: u.cost });
@@ -147,7 +150,7 @@
     S.shop = shop;
   }
 
-  BX.rerollCost = S => Math.max(0, RULES.reroll + S.rerolls + (BX.mods(S).reroll || 0));
+  BX.rerollCost = S => Math.max(0, RULES.reroll + S.rerolls - 2 * BX.perkCount(S, 'reroll') + (BX.mods(S).reroll || 0));
   BX.reroll = S => {
     const cost = BX.rerollCost(S);
     if (S.phase !== 'shop' || S.money < cost) return false;
@@ -192,10 +195,15 @@
   };
 
   BX.perkCost = (S, id) => { const p = BX.PERKS_BY_ID[id]; return p.cost + p.rise * BX.perkCount(S, id); };
-  BX.buyPerk = (S, id) => {
-    const cost = BX.perkCost(S, id);
-    if (S.phase !== 'shop' || S.money < cost) return false;
-    S.money -= cost;
+  // One permanent upgrade per shop, never the same as in the shop before. Rerolls don't change it.
+  BX.offerPerk = S => {
+    const last = S.special && S.special.id;
+    S.special = { id: BX.pick(S, BX.PERKS.filter(p => p.id !== last && BX.perkCount(S, p.id) < (p.max || Infinity))).id, sold: false };
+  };
+  BX.buyPerk = S => {
+    const { id, sold } = S.special, cost = BX.perkCost(S, id);
+    if (S.phase !== 'shop' || sold || S.money < cost) return false;
+    S.money -= cost; S.special = { id, sold: true };
     S.perks = { ...S.perks, [id]: BX.perkCount(S, id) + 1 };
     return true;
   };
