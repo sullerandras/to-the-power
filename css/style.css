@@ -164,6 +164,10 @@ details details { margin-left: 8px; border-color: #2c434f; }
 .entry img { width: 58px; height: 58px; flex: none; }
 .entry h4 { margin: 0; line-height: 1.2; } .entry p, .entry b { font-size: 13.5px; line-height: 1.3; }
 .picker .actions { justify-content: flex-end; }
+.decks { margin-top: 12px; } .decks .grid { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+.decks .offer { flex-direction: row; background: #16242d; } .decks .offer .icon { width: 64px; height: 64px; }
+.decks .locked .icon, .decks .locked h4, .decks .locked p { opacity: .55; }
+.unlocked { background: #3d3517; border: 1px solid var(--exp); border-radius: 8px; padding: 10px 12px; }
 @media (max-width: 1600px) { .four .offer { flex-direction: column; } }
 @media (max-width: 1240px) { body { grid-template-columns: 215px minmax(600px, 1fr) 270px; } aside { padding: 12px; } main { padding: 10px 12px; } .offer { flex-direction: column; } .offer img, .offer .icon { width: 56px; height: 56px; } }
 @media (max-height: 820px) {

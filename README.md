@@ -11,16 +11,17 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 ## Changing the game
 - **Rules and balance:** `RULES` at the top of `js/core.js` (e.g. `expEvery: 10`, boss targets, prices of levels).
 - **Jokers:** add an entry to `js/jokers.js`; the options are described at the top of that file.
-- **Bosses, card upgrades and permanent upgrades (with their prices):** `js/content.js`.
+- **Decks, bosses, card upgrades and permanent upgrades (with their prices):** `js/content.js`.
 - **Pictures:** replace any file in `assets/`. `node tools/make-art.js` draws the missing ones; `--force` redraws all of them, including ones you replaced.
 
 ## Checks
 - `node --test tests/core.test.js` tests the rules.
-- `node tests/sim.js 200` plays 200 simulated runs and prints how far they get. Try a rule change without editing: `node tests/sim.js 200 '{"reward":8}'`. Add `noperks` at the end to play without permanent upgrades.
+- `node tests/sim.js 200` plays 200 simulated runs and prints how far they get. Try a rule change without editing: `node tests/sim.js 200 '{"reward":8}'`. Add `noperks` at the end to play without permanent upgrades, or a deck's id (e.g. `twotone`) to play with that deck.
 
 ## Design decisions
 - No small/big blinds: every round is a boss with a twist, forever. The shop shows the next one, and it can be swapped for $10, then $20, $30... (the price resets in the next shop).
 - Every 10th level of a hand type adds +0.1 exp. Otherwise exp comes only from rare and legendary jokers and the rare Power Rune card upgrade.
+- Decks: beating 15 bosses with one (`unlockAt`) unlocks the next, in the order of the list in `js/content.js`. The run then goes on as usual. Bosses that couldn't hurt a deck (The Rust without ♦) don't appear with it. Jokers that come with a deck can't be sold.
 - Card upgrades stack without limit on the same card.
 - Each shop offers one random permanent upgrade, which rerolls don't change. All of them in every shop was too easy.
 - Numbers are never covered by effects, and every scoring step can be found in the score log.
@@ -32,4 +33,4 @@ Balance, from the first real playthrough (flush at level 13, boss 16 reached, fe
 - Targets that climb faster from around boss 5, tuned with a simulated player that sticks to flushes.
 - Check whether piling upgrades onto one card is too strong.
 
-Later: sound, consumable cards, booster packs, unlocks.
+Later: sound, consumable cards, booster packs.

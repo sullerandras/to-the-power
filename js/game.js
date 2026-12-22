@@ -3,20 +3,30 @@
   'use strict';
   const { RULES, B } = BX;
 
-  BX.newRun = (seed = Math.floor(Math.random() * 2 ** 31)) => {
+  BX.newRun = (seed = Math.floor(Math.random() * 2 ** 31), deckId = 'basic') => {
+    const def = BX.DECKS_BY_ID[deckId];
     const S = {
-      version: 1, seed, rng: seed, nextId: 1, phase: 'play', money: RULES.startMoney,
-      deck: [], draw: [], hand: [], jokers: [], perks: {}, hands: {}, log: [], recent: [], sort: 'rank',
+      version: 1, deckId, seed, rng: seed, nextId: 1, phase: 'play', money: def.money === undefined ? RULES.startMoney : def.money,
+      deck: [], draw: [], hand: [], jokers: [], perks: { ...def.perks }, hands: {}, log: [], recent: [], sort: 'rank',
     };
-    for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) S.deck.push({ id: S.nextId++, r, s, up: {} });
+    const suits = def.suits || [0, 1, 2, 3];
+    for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) {
+      if (def.ranks && !def.ranks.includes(r)) continue;
+      const card = { id: S.nextId++, r, s: suits[s % suits.length], up: {} };
+      if (def.random) { card.r = 2 + Math.floor(BX.rnd(S) * 13); card.s = Math.floor(BX.rnd(S) * 4); }
+      S.deck.push(card);
+    }
+    (def.jokers || []).forEach(id => S.jokers.push({ uid: 'j' + S.nextId++, id, v: BX.joker(id).v || 0, fixed: true }));
     Object.keys(BX.HANDS).forEach(t => { S.hands[t] = { lv: 1, played: 0 }; });
     S.next = chooseBoss(S, 1);
     BX.startBoss(S);
     return S;
   };
 
+  // Bosses that only disable cards this deck never had would be a free win.
+  const harmless = ({ suits, ranks }, { debuff: d }) => !!d && ((!!suits && d.suit !== undefined && !suits.includes(d.suit)) || (!!ranks && !!d.ranks && !d.ranks.some(r => ranks.includes(r))));
   function chooseBoss(S, n) {
-    const id = BX.pick(S, BX.BOSSES.filter(b => (b.from || 1) <= n && !S.recent.includes(b.id))).id;
+    const id = BX.pick(S, BX.BOSSES.filter(b => (b.from || 1) <= n && !S.recent.includes(b.id) && !harmless(BX.deckOf(S), b))).id;
     S.recent = [...S.recent, id].slice(-5);
     return { n, id };
   }
@@ -43,7 +53,8 @@
   // How often a permanent upgrade was bought. Runs saved before they existed have no S.perks.
   BX.perkCount = (S, id) => (S.perks && S.perks[id]) || 0;
   BX.handSize = S => Math.max(1, RULES.handSize + BX.perkCount(S, 'hand') + (BX.mods(S).handSize || 0));
-  BX.freeSlots = S => RULES.jokerSlots + BX.perkCount(S, 'slot') - S.jokers.length;
+  BX.jokerSlots = S => RULES.jokerSlots + BX.perkCount(S, 'slot') + (BX.mods(S).slots || 0);
+  BX.freeSlots = S => BX.jokerSlots(S) - S.jokers.length;
 
   function refill(S) {
     const size = BX.handSize(S);
@@ -107,8 +118,9 @@
   function win(S) {
     const lines = [{ name: `Boss ${S.boss.n} beaten`, money: RULES.reward + Math.floor(S.boss.n / RULES.rewardEvery) }];
     if (S.plays) lines.push({ name: `Plays left: ${S.plays}`, money: S.plays });
-    const interest = Math.min(RULES.interestMax, Math.floor(S.money / RULES.interestPer));
-    if (interest) lines.push({ name: `Interest ($1 per $${RULES.interestPer}, up to $${RULES.interestMax})`, money: interest });
+    const interestMax = Math.max(0, RULES.interestMax + (BX.mods(S).interestMax || 0));
+    const interest = Math.min(interestMax, Math.floor(S.money / RULES.interestPer));
+    if (interest) lines.push({ name: `Interest ($1 per $${RULES.interestPer}, up to $${interestMax})`, money: interest });
     lines.forEach(l => { S.money += l.money; });
     lines.push(...BX.fire(S, 'boss'));
     S.reward = lines;
@@ -211,7 +223,7 @@
   BX.sellPrice = inst => Math.floor(BX.joker(inst.id).cost / 2);
   BX.sell = (S, uid) => {
     const inst = S.jokers.find(j => j.uid === uid);
-    if (!inst || S.phase === 'over') return;
+    if (!inst || inst.fixed || S.phase === 'over') return;
     S.money += BX.sellPrice(inst);
     S.jokers = S.jokers.filter(j => j !== inst);
   };

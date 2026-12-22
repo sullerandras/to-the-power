@@ -3,8 +3,8 @@
   'use strict';
   const { B, RULES } = BX, $ = id => document.getElementById(id);
   const SAVE = 'to-the-power.run', PREFS = 'to-the-power.prefs';
-  const V = { sel: new Set(), anim: null, tab: 'log', open: new Set(), picker: null, all: false, confirm: null, last: null, joker: null };
-  let prefs = { speed: 'normal', best: 0, bestHand: null }, S;
+  const V = { sel: new Set(), anim: null, tab: 'log', open: new Set(), picker: null, all: false, confirm: null, last: null, joker: null, decks: false, unlocked: null };
+  let prefs = { speed: 'normal', best: 0, bestHand: null, decks: {} }, S;   // decks: most bosses beaten with each
 
   /* ---------- Saving ---------- */
   const load = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -33,11 +33,15 @@
   const fullLabel = () => (document.fullscreenElement ? 'Leave full screen' : 'Full screen');
 
   // Record, speed and new run: in the left panel on wide screens, in the menu on phones (CSS shows one of them).
-  const footHTML = () => `<div class="foot"><div><span class="dim">Record:</span> ${prefs.best ? `boss ${prefs.best} beaten` : 'none yet'}${prefs.bestHand ? `<br><span class="dim">Best hand:</span> ${B.fmt(prefs.bestHand)}` : ''}</div>
+  const goalHTML = () => {
+    const d = BX.deckOf(S), next = BX.nextDeck(d.id), best = prefs.decks[d.id] || 0;
+    return next && !BX.deckUnlocked(prefs.decks, next.id) ? `Beat ${RULES.unlockAt} bosses with this deck to unlock the ${next.name} (best: ${best})` : '';
+  };
+  const footHTML = () => `<div class="foot"><div title="${BX.deckOf(S).text}"><b>${BX.deckOf(S).name}</b>${goalHTML() ? `<br><span class="dim">${goalHTML()}</span>` : ''}</div><div><span class="dim">Record:</span> ${prefs.best ? `boss ${prefs.best} beaten` : 'none yet'}${prefs.bestHand ? `<br><span class="dim">Best hand:</span> ${B.fmt(prefs.bestHand)}` : ''}</div>
         <label>Scoring speed <select class="speed">${['slow', 'normal', 'fast', 'instant'].map(x => `<option value="${x}" ${x === prefs.speed ? 'selected' : ''}>${x[0].toUpperCase() + x.slice(1)}</option>`).join('')}</select></label>
         ${canFull ? `<button class="compact" data-act="full">${fullLabel()}</button>` : ''}
         <button data-act="all">All jokers</button>
-        <button data-act="new">${V.confirm === 'new' ? 'Abandon this run?' : 'New run'}</button></div>`;
+        <button data-act="decks">New run</button></div>`;
 
   /* ---------- Left ---------- */
   function drawLeft() {
@@ -62,7 +66,7 @@
   const jokerTools = (j, i, dis) => {
     const name = BX.joker(j.id).name;
     return `<div class="tools"><button data-act="left" data-uid="${j.uid}" aria-label="Move ${name} left" ${i ? dis : 'disabled'}>◀</button>
-        <button data-act="sell" data-uid="${j.uid}" ${dis}>${V.confirm === j.uid ? 'Really sell?' : `Sell $${BX.sellPrice(j)}`}</button>
+        <button data-act="sell" data-uid="${j.uid}" ${j.fixed ? 'disabled title="This joker came with your deck"' : dis}>${j.fixed ? "Can't sell" : V.confirm === j.uid ? 'Really sell?' : `Sell $${BX.sellPrice(j)}`}</button>
         <button data-act="right" data-uid="${j.uid}" aria-label="Move ${name} right" ${i < S.jokers.length - 1 ? dis : 'disabled'}>▶</button></div>`;
   };
   function drawJokers() {
@@ -91,7 +95,7 @@
     const sel = S.hand.filter(id => V.sel.has(id));
     if (V.anim) f = V.anim.f;
     else if (sel.length) {
-      const ev = BX.evaluate(BX.cards(S, sel), BX.mods(S)), lv = S.hands[ev.type].lv, b = BX.handStats(ev.type, lv);
+      const ev = BX.evaluate(BX.cards(S, sel), BX.mods(S)), lv = S.hands[ev.type].lv, b = BX.handStats(ev.type, lv, S);
       const repeat = BX.boss(S).noRepeat && S.usedTypes.includes(ev.type);
       f = { title: `${BX.HANDS[ev.type].name}, level ${lv}`, note: repeat ? 'Already played: would score 0' : 'Base values, before cards and jokers', chips: BX.num(b.chips), mult: BX.num(b.mult), exp: BX.num(b.exp), score: '?' };
     } else if (V.last) f = V.last;
@@ -122,6 +126,7 @@
       <p>Final hand: ${BX.HANDS[h.type].name} for ${B.fmt(h.score)}. Round score ${B.fmt(S.score)} of ${B.fmt(S.target)}.</p>
       <div>${S.reward.map(l => `<div class="line"><span>${l.name}</span><b class="money">$${l.money}</b></div>`).join('')}
       <div class="line"><b>Earned</b><b class="money">$${total}</b></div></div>
+      ${V.unlocked ? `<p class="unlocked"><b>New deck unlocked: ${BX.DECKS_BY_ID[V.unlocked].name}</b><br>${BX.DECKS_BY_ID[V.unlocked].text}. Choose it when you start a new run, or play on with this one.</p>` : ''}
       <button class="primary" data-act="shop">Go to the shop</button></div>`;
   }
   function drawOver() {
@@ -130,7 +135,8 @@
       <p>You scored ${B.fmt(S.score)} of ${B.fmt(S.target)}.</p>
       <div><div class="line"><span>Bosses beaten</span><b>${S.boss.n - 1}</b></div><div class="line"><span>Record</span><b>${prefs.best}</b></div>
       ${best ? `<div class="line"><span>Best hand: ${BX.HANDS[best.type].name}</span><b>${B.fmt(best.score)}</b></div>` : ''}</div>
-      <button class="primary" data-act="new">Start a new run</button></div>`;
+      ${goalHTML() ? `<p class="dim">${goalHTML()}</p>` : ''}
+      <button class="primary" data-act="decks">Start a new run</button></div>`;
   }
   function drawShop() {
     const offer = (o, i) => {
@@ -138,7 +144,7 @@
       if (o.t === 'joker') { const d = BX.joker(o.id); pic = `<img src="assets/jokers/${d.id}.svg" alt="">`; name = d.name; sub = `<span class="rarity ${d.rarity}">${BX.RARITIES[d.rarity].name}</span>`; text = BX.jokerText(d); }
       else if (o.t === 'up') { const u = BX.UPGRADES_BY_ID[o.id]; pic = `<div class="icon ${u.kind}">${u.icon}</div>`; name = u.name; text = `${u.text}. Choose ${u.pick > 1 ? `up to ${u.pick} cards` : '1 card'}.`; }
       else {
-        const lv = S.hands[o.id].lv, a = BX.handStats(o.id, lv), b = BX.handStats(o.id, lv + o.levels);
+        const lv = S.hands[o.id].lv, a = BX.handStats(o.id, lv, S), b = BX.handStats(o.id, lv + o.levels, S);
         pic = `<div class="icon">+${o.levels}</div>`; name = BX.HANDS[o.id].name;
         text = `Level ${lv} → ${lv + o.levels}<br><span class="chips">+${b.chips - a.chips} chips</span>, <span class="mult">+${b.mult - a.mult} mult</span>${b.exp > a.exp ? `, <b class="exp">+${BX.num(b.exp - a.exp)} exp</b>` : ''}`;
       }
@@ -150,7 +156,7 @@
     const n = S.next, b = BX.BOSSES_BY_ID[n.id], cost = BX.rerollCost(S), bossCost = BX.bossRerollCost(S);
     const perkHTML = () => {
       const { id, sold } = S.special, p = BX.PERKS_BY_ID[id], price = BX.perkCost(S, id);
-      const now = { hand: BX.handSize(S), slot: RULES.jokerSlots + BX.perkCount(S, 'slot') }[id];
+      const now = { hand: BX.handSize(S), slot: BX.jokerSlots(S) }[id];
       const have = BX.PERKS.filter(q => BX.perkCount(S, q.id)).map(q => `<span title="${q.text}">${q.name}${BX.perkCount(S, q.id) > 1 ? ` ×${BX.perkCount(S, q.id)}` : ''}</span>`);
       return `<div class="offers perks"><div class="offer perk ${sold ? 'sold' : ''}"><div class="icon ${p.kind}">${p.icon}</div><div class="body"><h4>${p.name}</h4><p>${p.text}${now ? ` (now ${now})` : ''}</p>
         <button class="buy" data-act="perk" ${sold || S.money < price ? `disabled title="${sold ? 'Sold' : 'Not enough money'}"` : ''}>${sold ? 'Sold' : `Buy $${price}`}</button></div></div>
@@ -160,7 +166,7 @@
       <div>Boss ${n.n}, target <b>${B.fmt(BX.targetFor(S, n))}</b></div><div class="twist">${b.text}</div></div>
       <button data-act="rerollBoss" ${S.money < bossCost ? 'disabled' : ''}>Change boss $${bossCost}</button><button class="primary" data-act="next">Fight</button></div>
       <div class="shop"><h3 class="kind">Permanent upgrade (each shop has a different one)</h3>${perkHTML()}
-      <div class="shopbar"><h3 class="kind">Jokers</h3><button data-act="reroll" ${S.money < cost ? 'disabled' : ''}>Reroll shop $${cost}</button></div>${group('joker')}${group('level', `Hand levels (every ${RULES.expEvery}th level adds +${RULES.expStep} exp)`)}${group('up', 'Card upgrades (they stack on the same card)')}</div>`;
+      <div class="shopbar"><h3 class="kind">Jokers</h3><button data-act="reroll" ${S.money < cost ? 'disabled' : ''}>Reroll shop $${cost}</button></div>${group('joker')}${group('level', `Hand levels (every ${BX.expEvery(S)}th level adds +${RULES.expStep} exp)`)}${group('up', 'Card upgrades (they stack on the same card)')}</div>`;
   }
 
   /* ---------- Right ---------- */
@@ -180,13 +186,13 @@
           () => (h.steps.length ? `<table class="steps">${h.steps.map(stepRow).join('')}</table>` : '<p class="dim">Step details were cleared to save space.</p>'))).join('') : '<p class="dim">No hands played yet.</p>'))).join('');
     } else if (V.tab === 'hands') {
       body = `<table class="hands">${Object.keys(BX.HANDS).map(t => {
-        const h = S.hands[t], b = BX.handStats(t, h.lv), left = RULES.expEvery - (h.lv % RULES.expEvery);
+        const h = S.hands[t], b = BX.handStats(t, h.lv, S), left = BX.expEvery(S) - (h.lv % BX.expEvery(S));
         return `<tr><td><b>${BX.HANDS[t].name}</b><br><span class="dim">Level ${h.lv}, played ${h.played}</span></td>
           <td><span class="chips">${b.chips}</span> × <span class="mult">${b.mult}</span><sup class="exp"> ${BX.num(b.exp)}</sup><br><span class="dim">more exp in ${left} level${left > 1 ? 's' : ''}</span></td></tr>`;
       }).join('')}</table>`;
     } else {
       const inDraw = new Set(S.phase === 'play' ? S.draw : S.deck.map(c => c.id));
-      body = `<p class="dim" style="margin-bottom:10px">${S.phase === 'play' ? 'Faded cards are no longer in the draw pile.' : `${S.deck.length} cards`}</p>
+      body = `<p><b>${BX.deckOf(S).name}</b><br>${BX.deckOf(S).text}</p><p class="dim" style="margin-bottom:10px">${S.phase === 'play' ? 'Faded cards are no longer in the draw pile.' : `${S.deck.length} cards`}</p>
         <div class="deck">${sortedDeck().map(c => cardHTML(c, { cls: inDraw.has(c.id) ? '' : 'gone' })).join('')}</div>`;
     }
     const top = $('right').scrollTop;
@@ -197,6 +203,20 @@
 
   function drawModal() {
     const p = V.picker, at = jokerAt(V.joker);
+    if (V.decks) {
+      const old = $('modal').querySelector('.all'), top = old ? old.scrollTop : 0, going = S.phase !== 'over';
+      $('modal').innerHTML = `<div class="veil" data-act="closeDecks"><div class="sheet alljokers" role="dialog" aria-modal="true" aria-label="Choose a deck">
+        <div class="shopbar"><h2>Choose a deck</h2><button data-act="closeDecks">Close</button></div>
+        <p>Beat ${RULES.unlockAt} bosses with a deck to unlock the next one.${going ? ` <b class="mult">Starting a new run ends the current one (${BX.deckOf(S).name}, boss ${S.boss.n}).</b>` : ''}</p>
+        <div class="all decks" tabindex="0"><div class="grid">${BX.DECKS.map((d, i) => {
+          const open = BX.deckUnlocked(prefs.decks, d.id), best = prefs.decks[d.id] || 0;
+          return `<div class="offer ${open ? '' : 'locked'}"><div class="icon ${d.kind}">${open ? d.icon : '🔒'}</div><div class="body"><h4>${d.name}</h4><p>${d.text}</p>
+            <span class="dim">${open ? (best ? `Best: ${best} boss${best > 1 ? 'es' : ''} beaten${best >= RULES.unlockAt ? ' ✓' : ''}` : 'Not played yet') : `Beat ${RULES.unlockAt} bosses with the ${BX.DECKS[i - 1].name}`}</span>
+            <button class="buy" data-act="new" data-id="${d.id}" ${open ? '' : 'disabled'}>${open ? 'Play' : 'Locked'}</button></div></div>`;
+        }).join('')}</div></div></div></div>`;
+      $('modal').querySelector('.all').scrollTop = top;
+      return;
+    }
     if (V.all) {
       const owned = new Set(S.jokers.map(j => j.id)), grid = $('modal').querySelector('.all'), top = grid ? grid.scrollTop : 0;
       $('modal').innerHTML = `<div class="veil" data-act="closeAll"><div class="sheet alljokers" role="dialog" aria-modal="true" aria-label="All jokers">
@@ -241,10 +261,16 @@
     const played = structuredClone(BX.cards(S, ids)), held = structuredClone(BX.cards(S, S.hand.filter(id => !ids.includes(id)))), scoreBefore = S.score, money = S.money, jokers = structuredClone(S.jokers);
     const res = BX.play(S, ids);
     if (!prefs.bestHand || B.cmp(res.score, prefs.bestHand) > 0) prefs.bestHand = res.score;
-    if (S.phase === 'won') prefs.best = Math.max(prefs.best, S.boss.n);
+    V.unlocked = null;
+    if (S.phase === 'won') {
+      prefs.best = Math.max(prefs.best, S.boss.n);
+      const id = BX.deckOf(S).id, next = BX.nextDeck(id), had = next && BX.deckUnlocked(prefs.decks, next.id);
+      prefs.decks[id] = Math.max(prefs.decks[id] || 0, S.boss.n);
+      if (next && !had && BX.deckUnlocked(prefs.decks, next.id)) V.unlocked = next.id;
+    }
     save();
     V.sel.clear(); V.confirm = null;
-    const base = BX.handStats(res.type, res.lv), title = `${BX.HANDS[res.type].name}, level ${res.lv}`;
+    const base = BX.handStats(res.type, res.lv, S), title = `${BX.HANDS[res.type].name}, level ${res.lv}`;
     V.last = { title, note: 'Last hand', chips: res.chips, mult: res.mult, exp: res.exp, score: B.fmt(res.score) };
     const a = V.anim = { played, held, scoreBefore, money, jokers, skip: false, wake: null, f: { title, note: '', chips: BX.num(base.chips), mult: BX.num(base.mult), exp: BX.num(base.exp), score: '?' } };
     draw();
@@ -277,9 +303,9 @@
   };
   const jokerAt = uid => S.jokers.findIndex(j => j.uid === uid);
   const menu = open => document.body.classList.toggle('menu', open);
-  function newRun() {
-    menu(false); V.joker = null;
-    S = BX.newRun(); V.sel.clear(); V.open.clear(); V.last = null; V.picker = null;
+  function newRun(deckId) {
+    menu(false); V.joker = null; V.decks = false; V.unlocked = null;
+    S = BX.newRun(undefined, deckId); V.sel.clear(); V.open.clear(); V.last = null; V.picker = null;
   }
 
   const ACTIONS = {
@@ -290,7 +316,8 @@
     left(d) { const i = jokerAt(d.uid); reorder('jokers', i, i - 1); },
     right(d) { const i = jokerAt(d.uid); reorder('jokers', i, i + 1); },
     sell(d) { if (V.confirm === d.uid) { BX.sell(S, d.uid); V.confirm = V.joker = null; } else V.confirm = d.uid; },
-    new() { if (S.phase === 'over' || V.confirm === 'new') { newRun(); V.confirm = null; } else V.confirm = 'new'; },
+    decks() { menu(false); V.decks = true; }, closeDecks() { V.decks = false; },
+    new(d) { if (BX.deckUnlocked(prefs.decks, d.id)) newRun(d.id); },
     shop() { BX.enterShop(S); V.last = null; },
     reroll() { BX.reroll(S); },
     rerollBoss() { BX.rerollBoss(S); },
@@ -318,7 +345,7 @@
     if (!t || t.disabled || (t.matches('.veil') && e.target !== t)) return;   // only the backdrop itself closes
     const name = t.dataset.act;
     if (V.anim && !['skip', 'menu', 'full'].includes(name)) return;
-    if (!['sell', 'new'].includes(name)) V.confirm = null;
+    if (name !== 'sell') V.confirm = null;
     if (ACTIONS[name](t.dataset) === false || name === 'play') return;
     save(); draw();
   }
@@ -342,6 +369,7 @@
     if (e.target.matches('.peek') && ['Enter', ' '].includes(e.key)) { e.preventDefault(); return act(e); }
     if (e.key === 'Escape' && document.body.classList.contains('menu')) return menu(false);
     if (V.joker) { if (e.key === 'Escape') { V.joker = null; draw(); } return; }
+    if (V.decks) { if (e.key === 'Escape') { V.decks = false; draw(); } return; }
     if (V.all) { if (e.key === 'Escape') { V.all = false; draw(); } return; }
     if (V.picker) { if (e.key === 'Escape') { V.picker = null; draw(); } else if (onCard && e.key === 'Enter') act(e); return; }
     if (e.target.matches('button, select, summary') || S.phase !== 'play') return;
@@ -374,7 +402,9 @@
   // A joker without a picture yet still shows up.
   document.addEventListener('error', e => { if (e.target.tagName === 'IMG' && !e.target.dataset.fallback) { e.target.dataset.fallback = 1; e.target.src = 'assets/jokers/clown.svg'; } }, true);
 
-  prefs = { ...prefs, ...load(PREFS) };
+  const stored = load(PREFS);
+  prefs = { ...prefs, ...stored };
+  if (stored && !stored.decks) prefs.decks = { basic: prefs.best };   // records from before decks existed were all with the basic one
   const saved = load(SAVE);
   if (saved && saved.version === 1) S = saved; else newRun();
   // Negative jokers existed for a short while: each becomes an extra slot.

@@ -1,6 +1,27 @@
-// Bosses and card upgrades, as data.
+// Decks, bosses, card upgrades and permanent upgrades, as data.
 (function (BX) {
   'use strict';
+
+  /* Decks: what a run starts with. Beating RULES.unlockAt bosses with one unlocks the next in this list.
+     suits, ranks   the only ones in the deck (always 4 cards of each rank); random: every card is random
+     money, perks, jokers   what you start with; these jokers can't be sold
+     mods           passive rules, as jokers have, plus slots (joker slots)
+     expEvery       replaces RULES.expEvery */
+  BX.DECKS = [
+    { id: 'basic', icon: '52', kind: 'note', name: 'Basic Deck', text: 'The normal 52 cards. Nothing extra' },
+    { id: 'twotone', icon: '♠♥', kind: 'suit1', name: 'Two-Tone Deck', text: '26 ♠ and 26 ♥, no ♣ or ♦', suits: [0, 1] },
+    { id: 'merchant', icon: '$', kind: 'money', name: "Merchant's Deck", text: 'Start with $15 and the upgrades Talent Scout, Workshop and Regular Customer, but earn no interest', money: 15, perks: { jokers: 1, cards: 1, reroll: 1 }, mods: { interestMax: -99 } },
+    { id: 'commoners', icon: '2–A', kind: 'chips', name: "Commoners' Deck", text: '40 cards: no Jacks, Queens or Kings', ranks: [2, 3, 4, 5, 6, 7, 8, 9, 10, 14] },
+    { id: 'friend', icon: '🔥', kind: 'mult', name: 'Old Flame Deck', text: "Start with the joker Slow Burn. It can't be sold, and fills one of your joker slots", jokers: ['slowburn'] },
+    { id: 'hermit', icon: '✋+2', kind: 'held', name: "Hermit's Deck", text: '+2 hand size and +1 discard, but −2 joker slots', mods: { handSize: 2, discards: 1, slots: -2 } },
+    { id: 'chaos', icon: '?', kind: 'suit3', name: 'Chaos Deck', text: '52 cards with random ranks and suits, different in every run', random: true },
+    { id: 'power', icon: '^5', kind: 'exp', name: 'Power Deck', text: 'Every 5th hand level adds +0.1 exp instead of every 10th, but −1 joker slot', expEvery: 5, mods: { slots: -1 } },
+  ];
+  BX.DECKS_BY_ID = Object.fromEntries(BX.DECKS.map(d => [d.id, d]));
+  BX.deckOf = S => BX.DECKS_BY_ID[S.deckId] || BX.DECKS[0];   // runs saved before decks existed have no deckId
+  // beaten: most bosses beaten with each deck, by id.
+  BX.deckUnlocked = (beaten, id) => { const i = BX.DECKS.findIndex(d => d.id === id); return i === 0 || (i > 0 && (beaten[BX.DECKS[i - 1].id] || 0) >= BX.RULES.unlockAt); };
+  BX.nextDeck = id => BX.DECKS[BX.DECKS.findIndex(d => d.id === id) + 1] || null;
 
   /* Bosses. from: earliest boss number it can appear at.
      debuff {suit|ranks}, mods (as jokers), halve, exp, muteFirst, noRepeat, needFive, toll, drop, target (multiplier) */

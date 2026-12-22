@@ -1,10 +1,11 @@
-// Simulated players, for tuning targets and prices.  node tests/sim.js [runs] ['{"reward":6}' rule overrides] [noperks]
+// Simulated players, for tuning targets and prices.  node tests/sim.js [runs] ['{"reward":6}' rule overrides] [noperks] [deck id]
 // Runs are split over half the CPU cores.
 const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
 const BX = require('./load.js'), { B } = BX;
 const RUNS = +process.argv[2] || 100;
 Object.assign(BX.RULES, JSON.parse(process.argv[3] || '{}'));
-const PERKS = process.argv[4] !== 'noperks';
+const PERKS = !process.argv.includes('noperks');
+const DECK = process.argv.find(a => BX.DECKS_BY_ID[a]);
 const subsets = n => { const o = []; for (let m = 1; m < 1 << n; m++) { const s = []; for (let i = 0; i < n; i++) if (m >> i & 1) s.push(i); if (s.length <= 5) o.push(s); } return o; };
 const SUB = {};
 
@@ -33,8 +34,8 @@ function shop(S) {
       if (S.money < o.cost) continue;
       if (o.t === 'joker') {
         if (BX.freeSlots(S) <= 0) {
-          const worst = S.jokers.slice().sort((a, b) => RANK[BX.joker(a.id).rarity] - RANK[BX.joker(b.id).rarity])[0];
-          if (RANK[BX.joker(worst.id).rarity] < RANK[BX.joker(o.id).rarity]) BX.sell(S, worst.uid);
+          const worst = S.jokers.filter(j => !j.fixed).sort((a, b) => RANK[BX.joker(a.id).rarity] - RANK[BX.joker(b.id).rarity])[0];
+          if (worst && RANK[BX.joker(worst.id).rarity] < RANK[BX.joker(o.id).rarity]) BX.sell(S, worst.uid);
         }
         BX.buy(S, i);
       } else if (o.t === 'level' && fav.includes(o.id)) BX.buy(S, i);
@@ -52,7 +53,7 @@ function shop(S) {
   S.jokers.sort((a, b) => late(a) - late(b));
 }
 function simulate(i) {
-  const S = BX.newRun(i * 7919 + 3); let maxExp = 1;
+  const S = BX.newRun(i * 7919 + 3, DECK); let maxExp = 1;
   while (S.phase !== 'over' && S.boss.n < 60) {
     if (S.phase === 'play') {
       const b = bestPlay(S);

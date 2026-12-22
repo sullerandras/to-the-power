@@ -8,6 +8,7 @@
     startMoney: 4, expEvery: 10, expStep: 0.1, minExp: 0.1,
     levelCost: 2, packCost: 5, packLevels: 3, packChance: 0.35, rewardEvery: 4,
     reward: 6, interestPer: 5, interestMax: 5, reroll: 4, bossReroll: 10, minDeck: 10,
+    unlockAt: 15,   // bosses to beat with a deck to unlock the next one
     // log10 of the boss target: start, slope, curve, then a late term (size, growth) that catches runaway builds.
     target: [2.3, 0.12, 0.003, 0.04, 1.2],
   };
@@ -97,12 +98,14 @@
     pair: H('Pair', 10, 2, 15, 1),
     high: H('High Card', 5, 1, 10, 1),
   };
-  BX.handStats = (type, lv) => {
+  // Some decks reach the exp levels sooner. Without a run, the normal rule counts.
+  BX.expEvery = S => (S && BX.deckOf(S).expEvery) || RULES.expEvery;
+  BX.handStats = (type, lv, S) => {
     const h = BX.HANDS[type];
     return {
       chips: h.chips + (lv - 1) * h.dc,
       mult: h.mult + (lv - 1) * h.dm,
-      exp: round4(1 + Math.floor(lv / RULES.expEvery) * RULES.expStep),
+      exp: round4(1 + Math.floor(lv / BX.expEvery(S)) * RULES.expStep),
     };
   };
 
@@ -168,10 +171,11 @@
       return { inst, src, def: BX.joker(src.id), copy: k !== i };
     }).filter(Boolean);
   };
-  // Passive rule changes from jokers and the boss, added together.
+  // Passive rule changes from the deck, jokers and the boss, added together.
   BX.mods = S => {
     const out = {};
     const merge = m => { for (const k in m || {}) out[k] = m[k] === true ? true : (out[k] || 0) + m[k]; };
+    merge(BX.deckOf(S).mods);
     BX.activeJokers(S).forEach(a => { if (!a.copy) merge(a.def.mods); });
     if (S.phase === 'play') merge(BX.boss(S).mods);
     return out;
@@ -214,7 +218,7 @@
      dry = true changes nothing in the run (used for previews and simulated players). */
   BX.scoreHand = (S, played, held, dry = false) => {
     const m = BX.mods(S), boss = BX.boss(S), ev = BX.evaluate(played, m);
-    const lv = S.hands[ev.type].lv, base = BX.handStats(ev.type, lv);
+    const lv = S.hands[ev.type].lv, base = BX.handStats(ev.type, lv, S);
     const steps = [];
     let chips = B.of(base.chips), mult = B.of(base.mult), exp = base.exp, money = 0;
 

@@ -167,3 +167,50 @@ test('runs saved before permanent upgrades existed still work', () => {
   assert.ok(buyPerk(S, 'slot')); assert.equal(BX.freeSlots(S), 5);
   delete S.perks; BX.nextBoss(S); assert.ok(S.hand.length >= 7);
 });
+const deckRun = (id, seed = 1) => BX.newRun(seed, id);
+test('decks: what each one starts with', () => {
+  for (const d of BX.DECKS) for (let seed = 1; seed < 20; seed++) {
+    const S = deckRun(d.id, seed);
+    assert.equal(S.deck.length, d.ranks ? d.ranks.length * 4 : 52, d.id);
+    assert.equal(new Set([...S.deck, ...S.jokers].map(x => x.id)).size, S.deck.length + S.jokers.length);
+    if (d.suits) assert.ok(d.suits.every(s => S.deck.filter(c => c.s === s).length === 52 / d.suits.length));
+    if (d.ranks) assert.ok(S.deck.every(c => d.ranks.includes(c.r)));
+    assert.ok(S.deck.every(c => c.r >= 2 && c.r <= 14 && c.s >= 0 && c.s <= 3));
+  }
+  const kinds = S => S.deck.map(c => `${c.r}.${c.s}`).join();
+  assert.equal(kinds(deckRun('chaos', 5)), kinds(deckRun('chaos', 5)));
+  assert.notEqual(kinds(deckRun('chaos', 5)), kinds(deckRun('chaos', 6)));
+  const H = deckRun('hermit'); H.boss.id = 'thorn'; H.next = H.boss; BX.startBoss(H);
+  assert.deepEqual([H.hand.length, H.discards, BX.freeSlots(H)], [10, 4, 3]);
+});
+test("a deck's joker can't be sold, others can", () => {
+  const S = deckRun('friend'), [old] = S.jokers;
+  S.jokers.push({ uid: 'x', id: 'clown', v: 0 });
+  BX.sell(S, old.uid); BX.sell(S, 'x');
+  assert.deepEqual(S.jokers, [old]); assert.equal(BX.freeSlots(S), 4);
+});
+test('Power Deck reaches exp every 5 levels, Merchant earns no interest', () => {
+  const S = deckRun('power'); S.boss.id = 'wall'; S.hands.pair.lv = 5;
+  assert.equal(BX.scoreHand(S, cs('9s 9h'), []).exp, '1.1');
+  assert.equal(BX.handStats('pair', 5).exp, 1);
+  for (const [id, interest] of [['basic', true], ['merchant', false]]) {
+    const T = deckRun(id); T.money = 50; T.target = B.of(1); BX.play(T, T.hand.slice(0, 5));
+    assert.equal(T.reward.some(l => l.name.startsWith('Interest')), interest, id);
+  }
+});
+test('bosses that could not hurt a deck never come up with it', () => {
+  for (const [id, never] of [['twotone', ['rust', 'frost']], ['commoners', ['mask']]]) {
+    const seen = new Set(), S = deckRun(id);
+    for (let i = 0; i < 400; i++) { S.phase = 'won'; S.boss.n = 10; BX.enterShop(S); seen.add(S.next.id); }
+    assert.equal(seen.size, BX.BOSSES.length - never.length); never.forEach(b => assert.ok(!seen.has(b), b));
+  }
+});
+test('each deck unlocks the next one', () => {
+  const at = BX.RULES.unlockAt, open = beaten => BX.DECKS.filter(d => BX.deckUnlocked(beaten, d.id)).length;
+  assert.deepEqual([open({}), open({ basic: at - 1 }), open({ basic: at }), open({ basic: at, twotone: at })], [1, 1, 2, 3]);
+  assert.equal(BX.nextDeck('power'), null);
+});
+test('runs saved before decks existed count as the basic deck', () => {
+  const S = shopWith(100); delete S.deckId;
+  assert.equal(BX.deckOf(S).id, 'basic'); BX.nextBoss(S); assert.equal(BX.freeSlots(S), 5);
+});
