@@ -7,7 +7,7 @@
     handSize: 8, plays: 4, discards: 3, jokerSlots: 5, maxSelect: 5,
     startMoney: 4, expEvery: 10, expStep: 0.1, minExp: 0.1,
     levelCost: 2, packCost: 5, packLevels: 3, packChance: 0.35, rewardEvery: 4,
-    reward: 6, interestPer: 5, interestMax: 5, reroll: 4, minDeck: 10,
+    reward: 6, interestPer: 5, interestMax: 5, reroll: 4, bossReroll: 10, minDeck: 10,
     // log10 of the boss target: start, slope, curve, then a late term (size, growth) that catches runaway builds.
     target: [2.3, 0.12, 0.003, 0.04, 1.2],
   };

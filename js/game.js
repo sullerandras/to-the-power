@@ -109,7 +109,7 @@
 
   BX.enterShop = S => {
     if (S.phase !== 'won') return;
-    S.phase = 'shop'; S.rerolls = 0; S.hand = [];
+    S.phase = 'shop'; S.rerolls = 0; S.bossRerolls = 0; S.hand = [];
     S.next = chooseBoss(S, S.boss.n + 1);
     stock(S);
   };
@@ -145,6 +145,16 @@
     if (S.phase !== 'shop' || S.money < cost) return false;
     S.money -= cost; S.rerolls++;
     stock(S);
+    return true;
+  };
+
+  // Swaps the next boss for another. Each swap costs more; the price resets at the next shop.
+  BX.bossRerollCost = S => RULES.bossReroll * (1 + (S.bossRerolls || 0));
+  BX.rerollBoss = S => {
+    const cost = BX.bossRerollCost(S);
+    if (S.phase !== 'shop' || S.money < cost) return false;
+    S.money -= cost; S.bossRerolls = (S.bossRerolls || 0) + 1;
+    S.next = chooseBoss(S, S.next.n);   // never one of the last 5 seen, so never the same one
     return true;
   };
 

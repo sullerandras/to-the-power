@@ -104,6 +104,19 @@ test('new cards are sorted in, even after moving cards by hand', () => {
   BX.sortHand(S, 'suit');
   assert.deepEqual(got, S.hand);
 });
+test('changing the next boss: new boss each time, $10 more each time, reset in the next shop', () => {
+  const S = BX.newRun(3);
+  S.phase = 'won'; S.money = 65; BX.enterShop(S);
+  const seen = [S.next.id];
+  for (const left of [55, 35, 5]) { assert.ok(BX.rerollBoss(S)); assert.equal(S.money, left); seen.push(S.next.id); }
+  assert.equal(new Set(seen).size, 4);
+  assert.equal(S.next.n, 2);
+  assert.equal(BX.rerollBoss(S), false);
+  BX.nextBoss(S);
+  assert.equal(S.boss.id, seen[3]);
+  S.phase = 'won'; BX.enterShop(S);
+  assert.equal(BX.bossRerollCost(S), 10);
+});
 test('a saved run reloads and continues identically', () => {
   const S = BX.newRun(7), T = JSON.parse(JSON.stringify(S));
   for (const x of [S, T]) { BX.discard(x, x.hand.slice(0, 3)); BX.play(x, x.hand.slice(0, 5)); }

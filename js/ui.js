@@ -122,12 +122,12 @@
       return `<div class="offer ${o.sold ? 'sold' : ''}">${pic}<div class="body"><h4>${name}</h4>${sub}<p>${text}</p>
         <button class="buy" data-act="buy" data-i="${i}" ${why ? 'disabled' : ''} title="${why || ''}">${o.sold ? 'Sold' : why === 'No free joker slot' ? 'Slots full' : why === 'Deck too small' ? why : `Buy $${o.cost}`}</button></div></div>`;
     };
-    const group = (t, title) => `<h3 class="kind">${title}</h3><div class="offers">${S.shop.map((o, i) => (o.t === t ? offer(o, i) : '')).join('')}</div>`;
-    const n = S.next, b = BX.BOSSES_BY_ID[n.id], cost = BX.rerollCost(S);
-    $('center').innerHTML = `<div class="sheet shophead"><img src="assets/bosses/${n.id}.svg" alt=""><div class="grow1"><h2>Next: ${b.name}</h2>
-      <div>Boss ${n.n}, target <b>${B.fmt(BX.target(n.n, n.id))}</b>. ${b.text}.</div></div>
-      <button data-act="reroll" ${S.money < cost ? 'disabled' : ''}>Reroll $${cost}</button><button class="primary" data-act="next">Fight</button></div>
-      <div class="shop">${group('joker', 'Jokers')}${group('level', `Hand levels (every ${RULES.expEvery}th level adds +${RULES.expStep} exp)`)}${group('up', 'Card upgrades (they stack on the same card)')}</div>`;
+    const group = (t, title) => `${title ? `<h3 class="kind">${title}</h3>` : ''}<div class="offers">${S.shop.map((o, i) => (o.t === t ? offer(o, i) : '')).join('')}</div>`;
+    const n = S.next, b = BX.BOSSES_BY_ID[n.id], cost = BX.rerollCost(S), bossCost = BX.bossRerollCost(S);
+    $('center').innerHTML = `<div class="sheet shophead"><img src="assets/bosses/${n.id}.svg" alt=""><div class="grow1"><h2>Next boss: ${b.name}</h2>
+      <div>Boss ${n.n}, target <b>${B.fmt(BX.target(n.n, n.id))}</b></div><div class="twist">${b.text}</div></div>
+      <button data-act="rerollBoss" ${S.money < bossCost ? 'disabled' : ''}>Change boss $${bossCost}</button><button class="primary" data-act="next">Fight</button></div>
+      <div class="shop"><div class="shopbar"><h3 class="kind">Jokers</h3><button data-act="reroll" ${S.money < cost ? 'disabled' : ''}>Reroll shop $${cost}</button></div>${group('joker')}${group('level', `Hand levels (every ${RULES.expEvery}th level adds +${RULES.expStep} exp)`)}${group('up', 'Card upgrades (they stack on the same card)')}</div>`;
   }
 
   /* ---------- Right ---------- */
@@ -240,6 +240,7 @@
     new() { if (S.phase === 'over' || V.confirm === 'new') { newRun(); V.confirm = null; } else V.confirm = 'new'; },
     shop() { BX.enterShop(S); V.last = null; },
     reroll() { BX.reroll(S); },
+    rerollBoss() { BX.rerollBoss(S); },
     buy(d) { if (S.shop[d.i].t === 'up') V.picker = { i: +d.i, sel: new Set() }; else BX.buy(S, +d.i); },
     pick(d) {
       const { sel, i } = V.picker, id = +d.id, max = BX.UPGRADES_BY_ID[S.shop[i].id].pick;

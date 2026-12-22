@@ -95,6 +95,9 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; paddi
 .shophead { display: flex; gap: 14px; align-items: center; }
 .shophead img { width: 58px; height: 58px; }
 .shophead .grow1 { flex: 1; }
+.shophead .twist { display: inline-block; padding: 3px 10px; margin-top: 4px; }
+.shopbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+.shopbar button { padding: 3px 12px; }
 .offers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .shop h3.kind { font-size: 15px; color: var(--dim); font-weight: 600; margin: 4px 0; }
 .offer { background: var(--panel); border-radius: 10px; padding: 11px; display: flex; gap: 11px; align-items: flex-start; }

@@ -15,3 +15,18 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 ## Checks
 - `node --test tests/core.test.js` tests the rules.
 - `node tests/sim.js 200` plays 200 simulated runs and prints how far they get. Try a rule change without editing: `node tests/sim.js 200 '{"reward":8}'`
+
+## Design decisions
+- No small/big blinds: every round is a boss with a twist, forever. The shop shows the next one, and it can be swapped for $10, then $20, $30... (the price resets in the next shop).
+- Every 10th level of a hand type adds +0.1 exp. Otherwise exp comes only from rare and legendary jokers and the rare Power Rune card upgrade.
+- Card upgrades stack without limit on the same card.
+- Numbers are never covered by effects, and every scoring step can be found in the score log.
+- Dragging cards changes only the current hand; newly drawn cards are sorted in again.
+
+## Next steps
+Balance, from the first real playthrough (flush at level 13, boss 16 reached, felt too easy). Proposed, not decided:
+- Hand level prices that rise with the level: $2, plus $1 for every 5 levels the hand already has. The 3-level pack for $5 is too cheap.
+- Targets that climb faster from around boss 5, tuned with a simulated player that sticks to flushes.
+- Check whether piling upgrades onto one card is too strong.
+
+Later: sound, consumable cards, booster packs, unlocks, phone layout.
