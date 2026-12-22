@@ -3,7 +3,7 @@
   'use strict';
   const { B, RULES } = BX, $ = id => document.getElementById(id);
   const SAVE = 'to-the-power.run', PREFS = 'to-the-power.prefs';
-  const V = { sel: new Set(), anim: null, tab: 'log', open: new Set(), picker: null, confirm: null, last: null, joker: null };
+  const V = { sel: new Set(), anim: null, tab: 'log', open: new Set(), picker: null, all: false, confirm: null, last: null, joker: null };
   let prefs = { speed: 'normal', best: 0, bestHand: null }, S;
 
   /* ---------- Saving ---------- */
@@ -36,6 +36,7 @@
   const footHTML = () => `<div class="foot"><div><span class="dim">Record:</span> ${prefs.best ? `boss ${prefs.best} beaten` : 'none yet'}${prefs.bestHand ? `<br><span class="dim">Best hand:</span> ${B.fmt(prefs.bestHand)}` : ''}</div>
         <label>Scoring speed <select class="speed">${['slow', 'normal', 'fast', 'instant'].map(x => `<option value="${x}" ${x === prefs.speed ? 'selected' : ''}>${x[0].toUpperCase() + x.slice(1)}</option>`).join('')}</select></label>
         ${canFull ? `<button class="compact" data-act="full">${fullLabel()}</button>` : ''}
+        <button data-act="all">All jokers</button>
         <button data-act="new">${V.confirm === 'new' ? 'Abandon this run?' : 'New run'}</button></div>`;
 
   /* ---------- Left ---------- */
@@ -67,7 +68,9 @@
   function drawJokers() {
     const jokers = V.anim ? V.anim.jokers : S.jokers;
     const active = new Set(BX.activeJokers(S).map(a => a.inst.uid));
-    $('jokers').innerHTML = Array.from({ length: Math.max(RULES.jokerSlots, S.jokers.length) }, (_, i) => {
+    const count = S.jokers.length + Math.max(0, BX.freeSlots(S));
+    $('jokers').style.setProperty('--slots', count);
+    $('jokers').innerHTML = Array.from({ length: count }, (_, i) => {
       const j = jokers[i];
       if (!j) return '<div class="joker empty">Joker slot</div>';
       const d = BX.joker(j.id), dis = V.anim ? 'disabled' : '';
@@ -75,9 +78,12 @@
         <img src="assets/jokers/${d.id}.svg" alt="" draggable="false"><h3 class="${d.rarity}">${d.name}</h3>
         <p>${jokerInfo(j)}</p>
         ${jokerTools(j, i, dis)}
-        <button class="peek compact" data-act="joker" data-uid="${j.uid}" aria-label="${d.name}: details"></button></div>`;
+        <div class="peek compact" role="button" tabindex="0" data-act="joker" data-uid="${j.uid}" title="${d.name}" aria-label="${d.name}: details"></div></div>`;
     }).join('');
+    fitJokers();
   }
+  // Too many jokers to read their texts side by side: show pictures and names, details on click.
+  const fitJokers = () => { const e = $('jokers'); const n = e.children.length, w = e.clientWidth / n; e.classList.toggle('dense', w < 112); e.classList.toggle('tiny', w < 56); e.classList.toggle('many', n > 6); };
 
   /* ---------- Centre ---------- */
   function formulaHTML() {
@@ -142,10 +148,16 @@
     };
     const group = (t, title) => `${title ? `<h3 class="kind">${title}</h3>` : ''}<div class="offers">${S.shop.map((o, i) => (o.t === t ? offer(o, i) : '')).join('')}</div>`;
     const n = S.next, b = BX.BOSSES_BY_ID[n.id], cost = BX.rerollCost(S), bossCost = BX.bossRerollCost(S);
+    const perk = p => {
+      const cost = BX.perkCost(S, p.id), now = { hand: `now ${BX.handSize(S)}`, slot: `now ${RULES.jokerSlots + BX.perkCount(S, 'slot')}` }[p.id];
+      return `<div class="offer perk"><div class="icon ${p.kind}">${p.icon}</div><div class="body"><h4>${p.name}</h4><p>${p.text}${now ? ` (${now})` : ''}</p>
+        <button class="buy" data-act="perk" data-id="${p.id}" ${S.money < cost ? 'disabled title="Not enough money"' : ''}>Buy $${cost}</button></div></div>`;
+    };
     $('center').innerHTML = `<div class="sheet shophead"><img src="assets/bosses/${n.id}.svg" alt=""><div class="grow1"><h2>Next boss: ${b.name}</h2>
       <div>Boss ${n.n}, target <b>${B.fmt(BX.target(n.n, n.id))}</b></div><div class="twist">${b.text}</div></div>
       <button data-act="rerollBoss" ${S.money < bossCost ? 'disabled' : ''}>Change boss $${bossCost}</button><button class="primary" data-act="next">Fight</button></div>
-      <div class="shop"><div class="shopbar"><h3 class="kind">Jokers</h3><button data-act="reroll" ${S.money < cost ? 'disabled' : ''}>Reroll shop $${cost}</button></div>${group('joker')}${group('level', `Hand levels (every ${RULES.expEvery}th level adds +${RULES.expStep} exp)`)}${group('up', 'Card upgrades (they stack on the same card)')}</div>`;
+      <div class="shop"><h3 class="kind">Permanent upgrades (the price rises each time you buy one)</h3><div class="offers perks">${BX.PERKS.map(perk).join('')}</div>
+      <div class="shopbar"><h3 class="kind">Jokers</h3><button data-act="reroll" ${S.money < cost ? 'disabled' : ''}>Reroll shop $${cost}</button></div>${group('joker')}${group('level', `Hand levels (every ${RULES.expEvery}th level adds +${RULES.expStep} exp)`)}${group('up', 'Card upgrades (they stack on the same card)')}</div>`;
   }
 
   /* ---------- Right ---------- */
@@ -182,6 +194,15 @@
 
   function drawModal() {
     const p = V.picker, at = jokerAt(V.joker);
+    if (V.all) {
+      const owned = new Set(S.jokers.map(j => j.id)), grid = $('modal').querySelector('.all'), top = grid ? grid.scrollTop : 0;
+      $('modal').innerHTML = `<div class="veil" data-act="closeAll"><div class="sheet alljokers" role="dialog" aria-modal="true" aria-label="All jokers">
+        <div class="shopbar"><h2>All jokers (${BX.JOKERS.length})</h2><button data-act="closeAll">Close</button></div>
+        <div class="all" tabindex="0">${Object.entries(BX.RARITIES).map(([r, { name }]) => { const list = BX.JOKERS.filter(j => j.rarity === r); return `<h3 class="${r}">${name} (${list.length}), $${list[0].cost}</h3>
+          <div class="grid">${list.map(d => `<div class="entry"><img src="assets/jokers/${d.id}.svg" alt=""><div><h4>${d.name}</h4>${owned.has(d.id) ? '<b class="money">You have it</b>' : ''}<p>${BX.jokerText(d)}</p></div></div>`).join('')}</div>`; }).join('')}</div></div></div>`;
+      $('modal').querySelector('.all').scrollTop = top;
+      return;
+    }
     if (!p && at >= 0) {
       const j = S.jokers[at], d = BX.joker(j.id);
       $('modal').innerHTML = `<div class="veil" data-act="closeJoker"><div class="sheet jokerinfo" role="dialog" aria-modal="true" aria-label="${d.name}">
@@ -275,6 +296,8 @@
       const { sel, i } = V.picker, id = +d.id, max = BX.UPGRADES_BY_ID[S.shop[i].id].pick;
       if (sel.has(id)) sel.delete(id); else { if (sel.size >= max) sel.delete([...sel][0]); sel.add(id); }
     },
+    perk(d) { BX.buyPerk(S, d.id); },
+    all() { menu(false); V.all = true; }, closeAll() { V.all = false; },
     cancel() { V.picker = null; },
     apply() { if (BX.buy(S, V.picker.i, [...V.picker.sel])) V.picker = null; },
     next() { BX.nextBoss(S); V.sel.clear(); },
@@ -297,6 +320,7 @@
     save(); draw();
   }
   document.addEventListener('click', act);
+  addEventListener('resize', fitJokers);
   document.addEventListener('fullscreenchange', () => document.querySelectorAll('[data-act=full]').forEach(b => { b.textContent = fullLabel(); }));
   $('shade').addEventListener('click', () => menu(false));
   document.addEventListener('change', e => { if (e.target.matches('.speed')) { prefs.speed = e.target.value; save(); } });
@@ -312,8 +336,10 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const onCard = e.target.matches('.card[data-act]');
     if (onCard && e.key === ' ') { e.preventDefault(); return act(e); }
+    if (e.target.matches('.peek') && ['Enter', ' '].includes(e.key)) { e.preventDefault(); return act(e); }
     if (e.key === 'Escape' && document.body.classList.contains('menu')) return menu(false);
     if (V.joker) { if (e.key === 'Escape') { V.joker = null; draw(); } return; }
+    if (V.all) { if (e.key === 'Escape') { V.all = false; draw(); } return; }
     if (V.picker) { if (e.key === 'Escape') { V.picker = null; draw(); } else if (onCard && e.key === 'Enter') act(e); return; }
     if (e.target.matches('button, select, summary') || S.phase !== 'play') return;
     if (V.anim) { if (e.key === 'Enter') ACTIONS.skip(); return; }
@@ -348,6 +374,8 @@
   prefs = { ...prefs, ...load(PREFS) };
   const saved = load(SAVE);
   if (saved && saved.version === 1) S = saved; else newRun();
+  // Negative jokers existed for a short while: each becomes an extra slot.
+  S.jokers.filter(j => j.neg).forEach(j => { delete j.neg; S.perks.slot = BX.perkCount(S, 'slot') + 1; });
   if (S.sort === 'manual') BX.sortHand(S, 'suit');   // runs saved before dragging stopped switching sorting off
   BX.debug = () => S;   // handy in the browser console
   draw();

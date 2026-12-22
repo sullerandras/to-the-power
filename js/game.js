@@ -6,7 +6,7 @@
   BX.newRun = (seed = Math.floor(Math.random() * 2 ** 31)) => {
     const S = {
       version: 1, seed, rng: seed, nextId: 1, phase: 'play', money: RULES.startMoney,
-      deck: [], draw: [], hand: [], jokers: [], hands: {}, log: [], recent: [], sort: 'rank',
+      deck: [], draw: [], hand: [], jokers: [], perks: {}, hands: {}, log: [], recent: [], sort: 'rank',
     };
     for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) S.deck.push({ id: S.nextId++, r, s, up: {} });
     Object.keys(BX.HANDS).forEach(t => { S.hands[t] = { lv: 1, played: 0 }; });
@@ -37,8 +37,13 @@
     refill(S);
   };
 
+  // How often a permanent upgrade was bought. Runs saved before they existed have no S.perks.
+  BX.perkCount = (S, id) => (S.perks && S.perks[id]) || 0;
+  BX.handSize = S => Math.max(1, RULES.handSize + BX.perkCount(S, 'hand') + (BX.mods(S).handSize || 0));
+  BX.freeSlots = S => RULES.jokerSlots + BX.perkCount(S, 'slot') - S.jokers.length;
+
   function refill(S) {
-    const size = Math.max(1, RULES.handSize + (BX.mods(S).handSize || 0));
+    const size = BX.handSize(S);
     while (S.hand.length < size && S.draw.length) S.hand.push(S.draw.pop());
     BX.sortHand(S);
   }
@@ -113,6 +118,8 @@
     S.next = chooseBoss(S, S.boss.n + 1);
     stock(S);
   };
+  // The most played hand type; the higher level decides a tie.
+  BX.favouriteHand = S => Object.keys(S.hands).reduce((a, b) => (S.hands[b].played - S.hands[a].played || S.hands[b].lv - S.hands[a].lv) > 0 ? b : a);
   function stock(S) {
     const owned = new Set(S.jokers.map(j => j.id)), shop = [];
     for (let i = 0; i < 3; i++) {
@@ -124,10 +131,11 @@
       shop.push({ t: 'joker', id: j.id, cost: j.cost });
     }
     // Hands you actually play turn up more often, so a level 10 is a realistic goal.
+    // The most played one is always the first offer.
     const types = Object.keys(BX.HANDS).filter(t => S.hands[t].played || !['flushFive', 'flushHouse', 'five'].includes(t));
     for (let i = 0; i < 3; i++) {
       const taken = shop.filter(o => o.t === 'level').map(o => o.id);
-      const id = BX.pickWeighted(S, types.filter(t => !taken.includes(t)), t => 1 + Math.min(8, S.hands[t].played * 0.7));
+      const id = i === 0 ? BX.favouriteHand(S) : BX.pickWeighted(S, types.filter(t => !taken.includes(t)), t => 1 + Math.min(8, S.hands[t].played * 0.7));
       const levels = BX.rnd(S) < RULES.packChance ? RULES.packLevels : 1;
       shop.push({ t: 'level', id, levels, cost: levels > 1 ? RULES.packCost : RULES.levelCost });
     }
@@ -162,7 +170,7 @@
     const o = S.shop[i];
     if (!o || o.sold) return 'Sold';
     if (S.money < o.cost) return 'Not enough money';
-    if (o.t === 'joker' && S.jokers.length >= RULES.jokerSlots) return 'No free joker slot';
+    if (o.t === 'joker' && BX.freeSlots(S) <= 0) return 'No free joker slot';
     if (o.id === 'remove' && S.deck.length < RULES.minDeck + BX.UPGRADES_BY_ID.remove.pick) return 'Deck too small';
     return null;
   };
@@ -180,6 +188,15 @@
       S.jokers.push({ uid: 'j' + S.nextId++, id: o.id, v: def.v || 0 });
     }
     S.money -= o.cost; o.sold = true;
+    return true;
+  };
+
+  BX.perkCost = (S, id) => { const p = BX.PERKS_BY_ID[id]; return p.cost + p.rise * BX.perkCount(S, id); };
+  BX.buyPerk = (S, id) => {
+    const cost = BX.perkCost(S, id);
+    if (S.phase !== 'shop' || S.money < cost) return false;
+    S.money -= cost;
+    S.perks = { ...S.perks, [id]: BX.perkCount(S, id) + 1 };
     return true;
   };
 

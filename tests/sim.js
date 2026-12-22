@@ -1,9 +1,10 @@
-// Simulated players, for tuning targets and prices.  node tests/sim.js [runs] ['{"reward":6}' rule overrides]
+// Simulated players, for tuning targets and prices.  node tests/sim.js [runs] ['{"reward":6}' rule overrides] [noperks]
 // Runs are split over half the CPU cores.
 const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
 const BX = require('./load.js'), { B } = BX;
 const RUNS = +process.argv[2] || 100;
 Object.assign(BX.RULES, JSON.parse(process.argv[3] || '{}'));
+const PERKS = process.argv[4] !== 'noperks';
 const subsets = n => { const o = []; for (let m = 1; m < 1 << n; m++) { const s = []; for (let i = 0; i < n; i++) if (m >> i & 1) s.push(i); if (s.length <= 5) o.push(s); } return o; };
 const SUB = {};
 
@@ -31,7 +32,7 @@ function shop(S) {
     for (const { o, i } of order) {
       if (S.money < o.cost) continue;
       if (o.t === 'joker') {
-        if (S.jokers.length === 5) {
+        if (BX.freeSlots(S) <= 0) {
           const worst = S.jokers.slice().sort((a, b) => RANK[BX.joker(a.id).rarity] - RANK[BX.joker(b.id).rarity])[0];
           if (RANK[BX.joker(worst.id).rarity] < RANK[BX.joker(o.id).rarity]) BX.sell(S, worst.uid);
         }
@@ -41,6 +42,10 @@ function shop(S) {
         const u = BX.UPGRADES_BY_ID[o.id];
         BX.buy(S, i, S.deck.slice().sort((a, b) => Object.keys(b.up).length - Object.keys(a.up).length || b.r - a.r).slice(0, u.pick).map(c => c.id));
       }
+    }
+    if (PERKS) {   // more slots once they are full, then a bigger hand (up to 11, to keep this fast)
+      if (BX.freeSlots(S) <= 0) BX.buyPerk(S, 'slot');
+      else if (BX.perkCount(S, 'hand') < 3) BX.buyPerk(S, 'hand');
     }
     if (S.money < BX.rerollCost(S) + 8 || !BX.reroll(S)) break;
   }

@@ -57,6 +57,14 @@
   ];
   BX.UPGRADES_BY_ID = Object.fromEntries(BX.UPGRADES.map(u => [u.id, u]));
 
+  /* Permanent upgrades: in every shop, any number of times. The price rises by `rise` with each one bought.
+     S.perks counts them. */
+  BX.PERKS = [
+    { id: 'hand', icon: '✋+1', kind: 'chips', name: 'Bigger Hand', text: '+1 hand size', cost: 12, rise: 8 },
+    { id: 'slot', icon: '▢+1', kind: 'exp', name: 'Extra Slot', text: '+1 joker slot', cost: 15, rise: 10 },
+  ];
+  BX.PERKS_BY_ID = Object.fromEntries(BX.PERKS.map(p => [p.id, p]));
+
   // Short badges shown under a card, and their full wording.
   BX.badges = c => {
     const u = c.up, n = BX.num, out = [];

@@ -122,3 +122,33 @@ test('a saved run reloads and continues identically', () => {
   for (const x of [S, T]) { BX.discard(x, x.hand.slice(0, 3)); BX.play(x, x.hand.slice(0, 5)); }
   assert.deepEqual(JSON.parse(JSON.stringify(S)), T);
 });
+const shopWith = (money, jokers = []) => { const S = BX.newRun(4); S.phase = 'won'; BX.enterShop(S); S.money = money; S.jokers = jokers.map((id, i) => ({ uid: 'j' + i, id, v: 0 })); return S; };
+test('bigger hand: draws more cards from the next boss on, and costs more each time', () => {
+  const S = shopWith(100), { cost, rise } = BX.PERKS_BY_ID.hand;
+  assert.ok(BX.buyPerk(S, 'hand')); assert.ok(BX.buyPerk(S, 'hand'));
+  assert.equal(S.money, 100 - 2 * cost - rise);
+  S.next.id = 'thorn'; BX.nextBoss(S);
+  assert.equal(S.hand.length, 10);
+});
+test('an extra slot makes room for one more joker', () => {
+  const S = shopWith(500, ['clown', 'pebble', 'twins', 'ladder', 'echo']);
+  const joker = id => { S.shop[0] = { t: 'joker', id, cost: 5 }; return BX.buy(S, 0); };
+  assert.equal(joker('bond'), false);
+  assert.ok(BX.buyPerk(S, 'slot')); assert.ok(joker('bond')); assert.equal(joker('mirror'), false);
+});
+test('every shop and every reroll offers levels for the most played hand, without repeats', () => {
+  for (let seed = 1; seed < 60; seed++) {
+    const S = BX.newRun(seed);
+    S.hands.pair.played = 3; S.hands.fullHouse.played = 4; S.phase = 'won'; BX.enterShop(S); S.money = 100;
+    for (let i = 0; i < 4; i++, BX.reroll(S)) {
+      const ids = S.shop.filter(o => o.t === 'level').map(o => o.id);
+      assert.equal(ids[0], 'fullHouse'); assert.equal(new Set(ids).size, 3);
+    }
+  }
+});
+test('runs saved before permanent upgrades existed still work', () => {
+  const S = shopWith(100, ['clown']); delete S.perks;
+  assert.equal(BX.freeSlots(S), 4);
+  assert.ok(BX.buyPerk(S, 'slot')); assert.equal(BX.freeSlots(S), 5);
+  delete S.perks; BX.nextBoss(S); assert.ok(S.hand.length >= 7);
+});
