@@ -28,9 +28,14 @@
   };
   const bossHTML = (id, n) => `<div class="boss"><img src="assets/bosses/${id}.svg" alt=""><div><div class="dim">Boss ${n}</div><h2>${BX.BOSSES_BY_ID[id].name}</h2></div></div>`;
 
+  // Full screen needs a tap. No button where the browser can't do it (iPhones) or when opened from the home screen.
+  const canFull = document.fullscreenEnabled && !matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+  const fullLabel = () => (document.fullscreenElement ? 'Leave full screen' : 'Full screen');
+
   // Record, speed and new run: in the left panel on wide screens, in the menu on phones (CSS shows one of them).
   const footHTML = () => `<div class="foot"><div><span class="dim">Record:</span> ${prefs.best ? `boss ${prefs.best} beaten` : 'none yet'}${prefs.bestHand ? `<br><span class="dim">Best hand:</span> ${B.fmt(prefs.bestHand)}` : ''}</div>
         <label>Scoring speed <select class="speed">${['slow', 'normal', 'fast', 'instant'].map(x => `<option value="${x}" ${x === prefs.speed ? 'selected' : ''}>${x[0].toUpperCase() + x.slice(1)}</option>`).join('')}</select></label>
+        ${canFull ? `<button class="compact" data-act="full">${fullLabel()}</button>` : ''}
         <button data-act="new">${V.confirm === 'new' ? 'Abandon this run?' : 'New run'}</button></div>`;
 
   /* ---------- Left ---------- */
@@ -275,18 +280,24 @@
     next() { BX.nextBoss(S); V.sel.clear(); },
     tab(d) { V.tab = d.tab; },
     menu() { menu(); return false; },
+    full() {
+      menu(false);
+      (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => { /* refused: stay as we are */ });
+      return false;
+    },
     joker(d) { V.joker = d.uid; }, closeJoker() { V.joker = null; },
   };
   function act(e) {
     const t = e.target.closest('[data-act]');
     if (!t || t.disabled || (t.matches('.veil') && e.target !== t)) return;   // only the backdrop itself closes
     const name = t.dataset.act;
-    if (V.anim && !['skip', 'menu'].includes(name)) return;
+    if (V.anim && !['skip', 'menu', 'full'].includes(name)) return;
     if (!['sell', 'new'].includes(name)) V.confirm = null;
     if (ACTIONS[name](t.dataset) === false || name === 'play') return;
     save(); draw();
   }
   document.addEventListener('click', act);
+  document.addEventListener('fullscreenchange', () => document.querySelectorAll('[data-act=full]').forEach(b => { b.textContent = fullLabel(); }));
   $('shade').addEventListener('click', () => menu(false));
   document.addEventListener('change', e => { if (e.target.matches('.speed')) { prefs.speed = e.target.value; save(); } });
   document.addEventListener('toggle', e => {

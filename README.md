@@ -2,7 +2,9 @@
 
 A poker roguelike where each hand scores **chips × mult ^ exp**. Beat an endless line of bosses.
 
-Open `index.html` in a browser. Nothing to install. To put it online, upload `index.html`, `js`, `css` and `assets` to any web host.
+Open `index.html` in a browser. Nothing to install. To put it online, upload `index.html`, `manifest.webmanifest`, `js`, `css` and `assets` to any web host.
+
+On a phone, use Menu > Full screen, or open it from its web address and choose "Add to Home Screen" in the browser to start it like an app.
 
 Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 
