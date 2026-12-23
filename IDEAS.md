@@ -9,6 +9,7 @@ The main cause was a money loop: Gilding ($1 when scored) paid again on every Lo
 - **Each gold card that pays also discards your strongest card left in hand** (most upgrades, then highest rank), against stalling. Switch it off with `goldDiscards: false` in `RULES` to compare.
 - A gold card costs what it pays, plus $1 for each one already bought.
 - **Duplicate priced by what it copies:** $5 + half the price of the card's upgrades (`copyShare` in `RULES`). A price that only doubles ($10, $20, $40...) would still make it cheap to copy one monster card at the end. Chips gained from Growth count too.
+- Tip Jar rolls once per card in a hand, not again on every Loop replay. It was a small version of the Gilding problem.
 
 Gold cards felt fine in a real run (boss 13, $31): shredding most other cards gives about one in hand every round.
 

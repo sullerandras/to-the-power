@@ -50,7 +50,7 @@
     { id: 'hoarder', name: 'Hoarder', text: '+30 chips for each discard left', fx: [{ on: 'hand', do: { chips: x => 30 * x.S.discards } }] },
     { id: 'breath', name: 'Last Breath', text: '+15 mult when no discards are left', fx: [{ on: 'hand', if: { noDiscards: true }, do: { mult: 15 } }] },
     { id: 'piggy', name: 'Piggy Bank', text: 'Earn $4 for each boss beaten', fx: [{ on: 'boss', do: { money: 4 } }] },
-    { id: 'tips', name: 'Tip Jar', text: 'Each scoring face card has a 1 in 2 chance to give $1', fx: [{ on: 'card', if: { rank: FACES, chance: 0.5 }, do: { money: 1 } }] },
+    { id: 'tips', name: 'Tip Jar', text: 'Each scoring face card has a 1 in 2 chance to give $1, once per hand', fx: [{ on: 'card', if: { rank: FACES, once: true, chance: 0.5 }, do: { money: 1 } }] },
     { id: 'recycler', name: 'Recycler', text: '+1 discard for each boss', mods: { discards: 1 } },
     { id: 'crowd', name: 'Crowd Pleaser', text: '+3 mult for each joker you have', fx: [{ on: 'hand', do: { mult: x => 3 * x.S.jokers.length } }] },
   ];

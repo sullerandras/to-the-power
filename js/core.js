@@ -196,6 +196,7 @@
     rank: (v, x) => v.includes(x.card.r),
     has: (v, x) => !!x.ev.has[v],
     first: (v, x) => x.index === 0,
+    once: (v, x) => x.trigger === 0,   // not again when the card is retriggered
     lastPlay: (v, x) => x.S.plays === 0,
     maxCards: (v, x) => x.played.length <= v,
     minScoring: (v, x) => x.ev.scoring.length >= v,
@@ -282,7 +283,7 @@
         if (t) { step(who, 'note', `retrigger ${t}`, '', ''); fire('retriggered', { card, index }); }
         if (up.grow && !dry) up.chips = (up.chips || 0) + up.grow;
         apply({ chips: BX.rankChips(card.r) + (up.chips || 0), mult: up.mult, xmult: up.xmult, exp: up.exp, money: t ? 0 : up.money }, {}, who);
-        fire('card', { card, index });
+        fire('card', { card, index, trigger: t });
       }
     });
     held.forEach(card => {

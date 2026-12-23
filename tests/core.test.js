@@ -139,6 +139,15 @@ test('a hand of only gold cards and no discards ends the run instead of getting 
   S.discards = 1; BX.discard(S, [S.hand[0]]);
   assert.equal(S.phase, 'over'); assert.equal(S.log.at(-1).state, 'lost');
 });
+test('Tip Jar rolls once per card, whatever the retriggers', () => {
+  let total = 0;
+  for (let i = 0; i < 400; i++) {
+    const S = run(['tips']); S.rng = i * 7919;
+    const { money } = BX.scoreHand(S, [C('Ks', { retrigger: 9 }), C('Kh', { retrigger: 9 })], []);
+    assert.ok(money <= 2); total += money;
+  }
+  assert.ok(total > 300 && total < 500, `${total}`);    // 2 cards at 1 in 2: about $1 per hand
+});
 test('old $ badges pay once, whatever the retriggers', () => {
   assert.equal(BX.scoreHand(run(), [C('9s', { money: 2, retrigger: 5 })], []).money, 2);
 });
