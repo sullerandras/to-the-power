@@ -113,6 +113,15 @@ test('gold cards pay once when left in hand, and take the strongest other card a
   assert.equal(T.phase, 'won'); assert.equal(T.money, 3 + T.reward.reduce((n, l) => n + l.money, 0));
   assert.ok(T.hand.includes(k.id));                     // the winning hand loses nothing
 });
+test('The Tollkeeper can put you in debt, which earns no interest and comes off the reward', () => {
+  const [a, b, k] = cs('9s 9h Kc'), S = deal(run([], 'toll'), [a, b, k]); S.target = B.of(1);
+  BX.play(S, [a.id, b.id]);
+  assert.equal(S.phase, 'won'); assert.ok(S.reward.every(l => l.money > 0));
+  assert.equal(S.money, S.reward.reduce((n, l) => n + l.money, 0) - 2);
+  BX.enterShop(S); S.money = -3;
+  assert.equal(BX.reroll(S), false);
+  S.perks = { reroll: 9 }; assert.ok(BX.reroll(S)); assert.equal(S.money, -3);   // free
+});
 test('gold cards cannot be played, upgraded or copied, and cost more each time', () => {
   const [a, g] = [C('9s'), gold(2)], S = deal(run([], 'judge'), [a, g]);
   assert.match(BX.playProblem(S, [a.id, g.id]), /Gold/);

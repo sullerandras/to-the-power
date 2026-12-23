@@ -19,6 +19,7 @@
 
   /* ---------- Pieces ---------- */
   const long = (s, n) => (String(s).length > n ? ' long' : '');
+  const dollars = n => (n < 0 ? `−$${-n}` : `$${n}`);
   const cardHTML = (c, { cls = '', act = '', drag = false, pop = false, price = 0 } = {}) => {
     const badges = BX.badges(c), off = BX.isDebuffed(S, c);
     const title = [BX.cardName(c), ...badges.map(b => b.long), off ? 'Disabled by this boss' : ''].filter(Boolean).join('\n');
@@ -54,7 +55,7 @@
         <div class="target"><span class="dim">Target</span> <b>${B.fmt(S.target)}</b></div>
         <div class="bar"><i id="bar" style="width:${pct}%"></i></div></div>
       <div class="stats"><div>Plays<b class="chips">${S.plays}</b></div><div>Discards<b class="mult">${S.discards}</b></div>
-        <div>Money<b class="money">$${V.anim ? V.anim.money : S.money}</b></div><div>Cards left<b>${S.draw.length}<span class="dim" style="font-size:15px"> / ${S.deck.length}</span></b></div></div>
+        <div>Money<b class="money">${dollars(V.anim ? V.anim.money : S.money)}</b></div><div>Cards left<b>${S.draw.length}<span class="dim" style="font-size:15px"> / ${S.deck.length}</span></b></div></div>
       ${footHTML()}<button class="compact" data-act="menu">Menu</button>`;
   }
 
@@ -176,7 +177,7 @@
       <div>Boss ${n.n}, target <b>${B.fmt(BX.targetFor(S, n))}</b></div><div class="twist">${b.text}</div></div>
       <button data-act="rerollBoss" ${S.money < bossCost ? 'disabled' : ''}>Change boss $${bossCost}</button><button class="primary" data-act="next">Fight</button></div>
       <div class="shop"><h3 class="kind">Permanent upgrade (each shop has a different one)</h3>${perkHTML()}
-      <div class="shopbar"><h3 class="kind">Jokers</h3><button data-act="reroll" ${S.money < cost ? 'disabled' : ''}>Reroll shop $${cost}</button></div>${group('joker')}${group('level', `Hand levels (every ${BX.expEvery(S)}th level adds +${RULES.expStep} exp)`)}${group('up', 'Card upgrades (they stack on the same card)')}</div>`;
+      <div class="shopbar"><h3 class="kind">Jokers</h3><button data-act="reroll" ${cost && S.money < cost ? 'disabled' : ''}>Reroll shop $${cost}</button></div>${group('joker')}${group('level', `Hand levels (every ${BX.expEvery(S)}th level adds +${RULES.expStep} exp)`)}${group('up', 'Card upgrades (they stack on the same card)')}</div>`;
   }
 
   /* ---------- Right ---------- */
@@ -250,7 +251,7 @@
     $('modal').innerHTML = `<div class="veil"><div class="sheet picker" role="dialog" aria-modal="true" aria-label="${u.name}"><div><h2>${u.name}</h2>
       <p>${u.text}. Choose ${u.pick > 1 ? `up to ${u.pick} cards` : '1 card'}.</p></div>
       <div class="deck">${sortedDeck().filter(c => !c.gold).map(c => cardHTML(c, { cls: p.sel.has(c.id) ? 'sel' : '', act: 'pick', price: u.id === 'copy' && BX.offerCost(S, o, [c.id]) })).join('')}</div>
-      <div class="actions"><button data-act="cancel">Cancel</button><button class="primary" data-act="apply" ${p.sel.size && !why ? '' : 'disabled'}>${why ? `${why}: ` : 'Buy for '}$${BX.offerCost(S, o, [...p.sel])}${why ? ` (you have $${S.money})` : ''}</button></div></div></div>`;
+      <div class="actions"><button data-act="cancel">Cancel</button><button class="primary" data-act="apply" ${p.sel.size && !why ? '' : 'disabled'}>${why ? `${why}: ` : 'Buy for '}$${BX.offerCost(S, o, [...p.sel])}${why ? ` (you have ${dollars(S.money)})` : ''}</button></div></div></div>`;
     document.querySelector('.picker .deck').scrollTop = top;
   }
 

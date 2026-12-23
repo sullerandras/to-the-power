@@ -99,7 +99,7 @@
     const played = BX.cards(S, ids), held = BX.cards(S, S.hand.filter(id => !ids.includes(id)));
     const boss = BX.boss(S);
     S.plays--; S.playsUsed++;
-    if (boss.toll) S.money = Math.max(0, S.money - boss.toll * played.length);
+    if (boss.toll) S.money -= boss.toll * played.length;   // may go below $0
     const res = BX.scoreHand(S, played, held);
     S.money += res.money;
     S.usedTypes.push(BX.handKey(res));
@@ -140,7 +140,7 @@
     const lines = [{ name: `Boss ${S.boss.n} beaten`, money: RULES.reward + Math.floor(S.boss.n / RULES.rewardEvery) }];
     if (S.plays) lines.push({ name: `Plays left: ${S.plays}`, money: S.plays });
     const interestMax = Math.max(0, RULES.interestMax + (BX.mods(S).interestMax || 0));
-    const interest = Math.min(interestMax, Math.floor(S.money / RULES.interestPer));
+    const interest = Math.min(interestMax, Math.max(0, Math.floor(S.money / RULES.interestPer)));
     if (interest) lines.push({ name: `Interest ($1 per $${RULES.interestPer}, up to $${interestMax})`, money: interest });
     lines.forEach(l => { S.money += l.money; });
     lines.push(...BX.fire(S, 'boss'));
@@ -190,7 +190,7 @@
   BX.rerollCost = S => Math.max(0, RULES.reroll + S.rerolls - 2 * BX.perkCount(S, 'reroll') + (BX.mods(S).reroll || 0));
   BX.reroll = S => {
     const cost = BX.rerollCost(S);
-    if (S.phase !== 'shop' || S.money < cost) return false;
+    if (S.phase !== 'shop' || (cost && S.money < cost)) return false;   // a free reroll works in debt too
     S.money -= cost; S.rerolls++;
     stock(S);
     return true;
