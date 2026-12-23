@@ -50,6 +50,7 @@
     S.draw = BX.cards(S, BX.shuffle(S, S.deck.map(c => c.id))).sort((a, b) => magnets(a) - magnets(b)).map(c => c.id);
     S.log.push({ n: S.boss.n, id: S.boss.id, target: S.target, score: S.score, state: 'now', hands: [] });
     refill(S);
+    endIfStuck(S);
   };
 
   // How often a permanent upgrade was bought. Runs saved before they existed have no S.perks.
@@ -69,12 +70,26 @@
     S.hand = BX.cards(S, S.hand).sort((a, b) => key(b) - key(a)).map(c => c.id);
   };
 
+  const playable = S => BX.cards(S, S.hand).filter(c => !c.gold);
+  // Lost when there is nothing to play and no way to draw something: gold cards can't be played.
+  function endIfStuck(S) {
+    if (playable(S).length || (S.discards && S.hand.length)) return;
+    S.log[S.log.length - 1].state = 'lost'; S.phase = 'over';
+  }
+
+  /* What the gold cards among the held cards do: `pay` are the gold cards, `lose` the strongest others, one for each. */
+  BX.goldEffect = held => {
+    const pay = held.filter(c => c.gold);
+    return { pay, lose: RULES.goldDiscards ? held.filter(c => !c.gold).sort(BX.byStrength).slice(0, pay.length) : [] };
+  };
+
   /* Reason the selection can't be played, or null. */
   BX.playProblem = (S, ids) => {
     if (S.phase !== 'play') return 'Not now';
     if (!ids.length) return 'Select 1 to 5 cards';
     if (ids.length > RULES.maxSelect) return 'Select at most 5 cards';
-    if (BX.boss(S).needFive && ids.length < Math.min(5, S.hand.length)) return 'This boss needs 5 cards';
+    if (BX.cards(S, ids).some(c => c.gold)) return "Gold cards can't be played. Leave them in your hand";
+    if (BX.boss(S).needFive && ids.length < Math.min(5, playable(S).length)) return 'This boss needs 5 cards';
     return null;
   };
 
@@ -90,20 +105,23 @@
     S.usedTypes.push(BX.handKey(res));
     res.names.forEach(t => { S.hands[t].played++; });
     S.score = B.add(S.score, res.score);
+    const won = B.cmp(S.score, S.target) >= 0, { pay, lose } = BX.goldEffect(held), gone = won ? pay : [...pay, ...lose];
+    pay.forEach(c => { S.money += c.gold; res.steps.push({ id: c.id, s: BX.cardName(c), k: 'money', a: `+$${c.gold}`, b: '', t: '' }); });
+    if (!won) lose.forEach(c => res.steps.push({ id: c.id, s: BX.cardName(c), k: 'note', a: 'discarded', b: '', t: '' }));
     const entry = S.log[S.log.length - 1];
     entry.score = S.score;
     entry.hands.push({
       type: res.type, names: res.names, lv: res.lv, cards: played.map(BX.cardName), chips: res.chips, mult: res.mult, exp: res.exp, score: res.score, steps: res.steps,
     });
 
-    S.hand = held.map(c => c.id);
-    if (B.cmp(S.score, S.target) >= 0) {
+    S.hand = held.filter(c => !gone.includes(c)).map(c => c.id);
+    if (won) {
       entry.state = 'won';
       win(S);
     } else {
       if (boss.drop) BX.shuffle(S, S.hand.slice()).slice(0, boss.drop).forEach(id => { S.hand = S.hand.filter(h => h !== id); });
       refill(S);
-      if (!S.plays || !S.hand.length) { entry.state = 'lost'; S.phase = 'over'; }
+      if (!S.plays) { entry.state = 'lost'; S.phase = 'over'; } else endIfStuck(S);
     }
     return res;
   };
@@ -114,6 +132,7 @@
     S.hand = S.hand.filter(id => !ids.includes(id));
     BX.fire(S, 'discard', { count: ids.length });
     refill(S);
+    endIfStuck(S);
     return true;
   };
 
@@ -138,6 +157,7 @@
   };
   // Levels cost more for a hand that already has many. Several at once are a little cheaper.
   BX.levelCost = (S, id, levels) => levels * (RULES.levelCost + Math.floor(S.hands[id].lv / RULES.levelRise)) - (levels > 1 ? RULES.packDiscount : 0);
+  BX.goldCost = (S, value) => RULES.goldPrice[value] + RULES.goldRise * (S.goldBought || 0);
   // The most played hand type; the higher level decides a tie.
   BX.favouriteHand = S => Object.keys(S.hands).reduce((a, b) => (S.hands[b].played - S.hands[a].played || S.hands[b].lv - S.hands[a].lv) > 0 ? b : a);
   function stock(S) {
@@ -161,7 +181,8 @@
     for (let i = 0; i < 3 + BX.perkCount(S, 'cards'); i++) {
       const taken = shop.filter(o => o.t === 'up').map(o => o.id);
       const u = BX.pickWeighted(S, BX.UPGRADES.filter(x => !taken.includes(x.id)), x => x.weight);
-      shop.push({ t: 'up', id: u.id, cost: u.cost });
+      const gold = u.id === 'gold' && +BX.pick(S, Object.keys(RULES.goldPrice));
+      shop.push(gold ? { t: 'up', id: u.id, gold, cost: BX.goldCost(S, gold) } : { t: 'up', id: u.id, cost: u.cost });
     }
     S.shop = shop;
   }
@@ -190,15 +211,18 @@
     if (!o || o.sold) return 'Sold';
     if (S.money < o.cost) return 'Not enough money';
     if (o.t === 'joker' && BX.freeSlots(S) <= 0) return 'No free joker slot';
-    if (o.id === 'remove' && S.deck.length < RULES.minDeck + BX.UPGRADES_BY_ID.remove.pick) return 'Deck too small';
+    if (o.id === 'remove' && S.deck.filter(c => !c.gold).length < RULES.minDeck + BX.UPGRADES_BY_ID.remove.pick) return 'Deck too small';
     return null;
   };
   BX.buy = (S, i, cardIds = []) => {
     if (S.phase !== 'shop' || BX.buyProblem(S, i)) return false;
     const o = S.shop[i];
-    if (o.t === 'up') {
+    if (o.gold) {
+      S.deck.push({ id: S.nextId++, r: 0, s: 4, gold: o.gold, up: {} });
+      S.goldBought = (S.goldBought || 0) + 1;
+    } else if (o.t === 'up') {
       const u = BX.UPGRADES_BY_ID[o.id];
-      if (!cardIds.length || cardIds.length > u.pick) return false;
+      if (!cardIds.length || cardIds.length > u.pick || BX.cards(S, cardIds).some(c => c.gold)) return false;
       BX.cards(S, cardIds).forEach(c => u.apply(c, S));
     } else if (o.t === 'level') {
       S.hands[o.id].lv += o.levels;

@@ -8,6 +8,7 @@
     startMoney: 4, expEvery: 10, expStep: 0.1, minExp: 0.1,
     levelCost: 2, levelRise: 5, packDiscount: 1, packLevels: 3, packChance: 0.35,   // a level costs $1 more for every levelRise levels the hand has
     rewardEvery: 4, reward: 6, interestPer: 5, interestMax: 5, reroll: 4, bossReroll: 10, minDeck: 10,
+    goldPrice: { 2: 2, 3: 3, 4: 4 }, goldRise: 1, goldDiscards: true,   // price by what the gold card pays, and how much more after each one bought
     unlockAt: 15,   // bosses to beat with a deck to unlock the next one
     // log10 of the boss target: start, slope, curve, then a late term (size, growth) that catches runaway builds.
     target: [2.3, 0.12, 0.003, 0.04, 1.2],
@@ -79,7 +80,7 @@
   BX.SUITS = ['♠', '♥', '♣', '♦'];
   BX.SUIT_NAMES = ['Spades', 'Hearts', 'Clubs', 'Diamonds'];
   BX.rankName = r => ({ 11: 'J', 12: 'Q', 13: 'K', 14: 'A' }[r] || String(r));
-  BX.cardName = c => BX.rankName(c.r) + BX.SUITS[c.s];
+  BX.cardName = c => (c.gold ? `$${c.gold} gold card` : BX.rankName(c.r) + BX.SUITS[c.s]);
   BX.rankChips = r => (r === 14 ? 11 : Math.min(r, 10));
 
   /* ---------- Hand types: chips/mult, gain per level, and the types always inside it ----------
@@ -277,10 +278,10 @@
         const x = { S, src, ev, played, held, card, index, dry };
         if (fx.on === 'retrigger' && passes(fx.if, x)) times += value(fx.do.times, x);
       }));
-      for (let t = 0; t < times; t++) {
+      for (let t = 0; t < times; t++) {   // $ badges (no longer sold, but in older runs) pay only the first time
         if (t) { step(who, 'note', `retrigger ${t}`, '', ''); fire('retriggered', { card, index }); }
         if (up.grow && !dry) up.chips = (up.chips || 0) + up.grow;
-        apply({ chips: BX.rankChips(card.r) + (up.chips || 0), mult: up.mult, xmult: up.xmult, exp: up.exp, money: up.money }, {}, who);
+        apply({ chips: BX.rankChips(card.r) + (up.chips || 0), mult: up.mult, xmult: up.xmult, exp: up.exp, money: t ? 0 : up.money }, {}, who);
         fire('card', { card, index });
       }
     });

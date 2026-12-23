@@ -56,6 +56,13 @@
     return { m: Math.round(t.m / unit) * unit, e: 0 };
   };
 
+  // Gold cards: { gold: dollars, r: 0, s: 4, up: {} }. They sort last and can't be played or upgraded.
+  BX.goldText = what => `If left in hand when you play, ${what} pays and is discarded${BX.RULES.goldDiscards ? ', together with your strongest card left in hand' : ''}`;
+  // Used by gold cards: the most upgrades, then the highest rank. Chips from Growth count too, 30 as one upgrade.
+  const UNIT = { chips: 30, mult: 4, grow: 5, money: 1, retrigger: 1, magnet: 1, mentor: 1, exp: 0.03 }, FACTOR = { xmult: 1.4, held: 1.3 };
+  BX.upgradeCount = c => Object.entries(c.up).reduce((n, [k, v]) => n + (v ? Math.floor((FACTOR[k] ? Math.log(v) / Math.log(FACTOR[k]) : v / UNIT[k]) + 1e-6) : 0), 0);
+  BX.byStrength = (a, b) => BX.upgradeCount(b) - BX.upgradeCount(a) || b.r - a.r;
+
   /* Card upgrades. All of them stack, on any card, any number of times.
      pick: how many cards you may choose.  apply(card, S) changes one card. */
   const add = (k, n) => c => { c.up[k] = Math.round(((c.up[k] || 0) + n) * 1e4) / 1e4; };
@@ -64,7 +71,8 @@
     { id: 'chips', icon: '+30', kind: 'chips', name: 'Chip Stamp', text: '+30 chips when scored', pick: 2, cost: 3, weight: 10, apply: add('chips', 30) },
     { id: 'mult', icon: '+4', kind: 'mult', name: 'Mult Stamp', text: '+4 mult when scored', pick: 2, cost: 3, weight: 10, apply: add('mult', 4) },
     { id: 'grow', icon: '+5↑', kind: 'chips', name: 'Growth', text: 'Gains +5 chips for good each time it scores', pick: 2, cost: 4, weight: 6, apply: add('grow', 5) },
-    { id: 'money', icon: '$1', kind: 'money', name: 'Gilding', text: '$1 when scored', pick: 2, cost: 4, weight: 6, apply: add('money', 1) },
+    // pick 0: nothing to choose. Its value and price are set when the shop is stocked, see BX.goldCost.
+    { id: 'gold', icon: '$', kind: 'money', name: 'Gold Card', text: BX.goldText('it'), pick: 0, weight: 6 },
     { id: 'xmult', icon: '×1.4', kind: 'mult', name: 'Crystal', text: '×1.4 mult when scored', pick: 1, cost: 6, weight: 6, apply: times('xmult', 1.4) },
     { id: 'held', icon: '×1.3', kind: 'held', name: 'Anchor', text: '×1.3 mult while left in hand', pick: 1, cost: 5, weight: 5, apply: times('held', 1.3) },
     { id: 'retrigger', icon: '↻', kind: 'note', name: 'Loop', text: 'Scores 1 extra time', pick: 1, cost: 6, weight: 5, apply: add('retrigger', 1) },
@@ -98,6 +106,7 @@
 
   // Short badges shown under a card, and their full wording.
   BX.badges = c => {
+    if (c.gold) return [{ kind: 'money', short: `$${c.gold}`, long: `${BX.goldText('it')}. Can't be played` }];
     const u = c.up, n = BX.num, out = [];
     if (u.chips) out.push({ kind: 'chips', short: `+${n(u.chips)}`, long: `+${n(u.chips)} chips when scored` });
     if (u.grow) out.push({ kind: 'chips', short: `${n(u.grow)}↑`, long: `Gains +${n(u.grow)} chips for good each time it scores` });

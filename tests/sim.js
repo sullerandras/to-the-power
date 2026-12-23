@@ -24,7 +24,7 @@ function junk(S) {   // chase whichever is closer: a flush or matching ranks
   const cards = BX.cards(S, S.hand);
   const bySuit = [0, 1, 2, 3].map(s => cards.filter(c => c.s === s)).sort((a, b) => b.length - a.length)[0];
   const keep = FLUSH || bySuit.length >= 4 ? bySuit : cards.filter(c => cards.filter(d => d.r === c.r).length > 1 || Object.keys(c.up).length);
-  return cards.filter(c => !keep.includes(c)).sort((a, b) => a.r - b.r).slice(0, 5).map(c => c.id);
+  return cards.filter(c => !c.gold && !keep.includes(c)).sort((a, b) => a.r - b.r).slice(0, 5).map(c => c.id);
 }
 const RANK = { common: 1, uncommon: 2, rare: 4, legendary: 9 };
 function shop(S) {
@@ -40,9 +40,10 @@ function shop(S) {
         }
         BX.buy(S, i);
       } else if (o.t === 'level' && fav.includes(o.id)) BX.buy(S, i);
+      else if (o.gold) BX.buy(S, i);
       else if (o.t === 'up' && !/remove|rank|suit/.test(o.id)) {
         const u = BX.UPGRADES_BY_ID[o.id];
-        BX.buy(S, i, S.deck.slice().sort((a, b) => Object.keys(b.up).length - Object.keys(a.up).length || b.r - a.r).slice(0, u.pick).map(c => c.id));
+        BX.buy(S, i, S.deck.filter(c => !c.gold).sort((a, b) => Object.keys(b.up).length - Object.keys(a.up).length || b.r - a.r).slice(0, u.pick).map(c => c.id));
       }
     }
     // A bigger hand only up to 11 cards, to keep this fast.

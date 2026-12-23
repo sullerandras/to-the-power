@@ -96,6 +96,41 @@ test('mentors left in hand level up the played type after it scores', () => {
   S.boss.id = 'frost'; BX.scoreHand(S, pair, [m]);      // disabled by the boss
   assert.equal(S.hands.pair.lv, 3);
 });
+const gold = n => ({ id: id++, r: 0, s: 4, gold: n, up: {} });
+const deal = (S, hand, draw = []) => { S.deck = [...hand, ...draw]; S.hand = hand.map(c => c.id); S.draw = draw.map(c => c.id); S.money = 0; S.target = B.of(1e9); return S; };
+test('gold cards pay once when left in hand, and take the strongest other card along', () => {
+  const [a, b, k, m, g1, g2] = [...cs('9s 9h Kc'), C('2c', { xmult: 1.4 ** 2 }), gold(3), gold(2)];
+  const S = deal(run(), [a, b, k, m, g1], [C('5d'), g2]);
+  const res = BX.play(S, [a.id, b.id]);
+  assert.equal(S.money, 3);
+  assert.equal(B.fmt(res.score), '56');
+  assert.ok(!S.hand.includes(g1.id) && !S.hand.includes(m.id) && S.hand.includes(k.id));
+  assert.deepEqual(res.steps.slice(-2).map(s => [s.id, s.a]), [[g1.id, '+$3'], [m.id, 'discarded']]);
+  BX.discard(S, [g2.id]);
+  assert.equal(S.money, 3);                             // discarded by hand: nothing
+  const T = deal(run(), [a, b, k, g1]); T.target = B.of(1);
+  BX.play(T, [a.id, b.id]);
+  assert.equal(T.phase, 'won'); assert.equal(T.money, 3 + T.reward.reduce((n, l) => n + l.money, 0));
+  assert.ok(T.hand.includes(k.id));                     // the winning hand loses nothing
+});
+test('gold cards cannot be played, upgraded or copied, and cost more each time', () => {
+  const [a, g] = [C('9s'), gold(2)], S = deal(run([], 'judge'), [a, g]);
+  assert.match(BX.playProblem(S, [a.id, g.id]), /Gold/);
+  assert.equal(BX.playProblem(S, [a.id]), null);        // The Judge counts only cards that can be played
+  const T = shopWith(100); T.deck.push(g);
+  T.shop = [{ t: 'up', id: 'copy', cost: 5 }, { t: 'up', id: 'gold', gold: 4, cost: BX.goldCost(T, 4) }];
+  assert.equal(BX.buy(T, 0, [g.id]), false);
+  assert.ok(BX.buy(T, 1)); assert.equal(T.deck.at(-1).gold, 4);
+  assert.deepEqual([T.money, BX.goldCost(T, 4)], [96, 5]);
+});
+test('a hand of only gold cards and no discards ends the run instead of getting stuck', () => {
+  const S = deal(run(), [C('9s'), gold(2)], [gold(2), gold(3)]);
+  S.discards = 1; BX.discard(S, [S.hand[0]]);
+  assert.equal(S.phase, 'over'); assert.equal(S.log.at(-1).state, 'lost');
+});
+test('old $ badges pay once, whatever the retriggers', () => {
+  assert.equal(BX.scoreHand(run(), [C('9s', { money: 2, retrigger: 5 })], []).money, 2);
+});
 test('growth upgrade is permanent, previews change nothing', () => {
   const S = run(['snowball']), c = C('9s', { grow: 5 });
   BX.scoreHand(S, [c], [], true);

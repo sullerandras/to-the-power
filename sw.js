@@ -9,6 +9,7 @@ const PICTURES = [
   ...BX.JOKERS.map(j => `assets/jokers/${j.id}.svg`),
   ...BX.BOSSES.map(b => `assets/bosses/${b.id}.svg`),
   ...[...'shcd'].flatMap(s => Array.from({ length: 13 }, (_, i) => `assets/cards/${s}${i + 2}.svg`)),
+  ...Object.keys(BX.RULES.goldPrice).map(n => `assets/cards/gold${n}.svg`),
 ];
 
 // Saves nothing until every file has arrived, so a bad connection can't mix two versions.

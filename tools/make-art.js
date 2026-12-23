@@ -59,6 +59,8 @@ function playingCard(rank, s) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 350">${r(1.5, 1.5, 247, 347, '#fdfaf2', 20, 'stroke="#c9bfa8" stroke-width="3"')}${mid}${corner}<g transform="rotate(180 125 175)">${corner}</g></svg>`;
 }
 
+const goldCard = n => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 350">${r(1.5, 1.5, 247, 347, G, 20, 'stroke="#a87a14" stroke-width="3"')}${r(16, 16, 218, 318, 'none', 12, 'stroke="#fbe3a0" stroke-width="5"')}${c(125, 175, 82, '#fbe3a0', 'stroke="#a87a14" stroke-width="7"')}${t(125, 208, 96, `$${n}`, '#6b4a08')}</svg>`;
+
 /* ---------- Jokers: [background, drawing on a 200 x 200 square] ---------- */
 const face = (skin = S, mouth = 'M-14 12C-6 22 6 22 14 12') => c(0, 0, 34, skin) + c(-12, -6, 4, K) + c(12, -6, 4, K) + line(mouth, K, 4);
 const cap = (a, b) => p('M-36-14C-70-30-72-60-60-74C-46-52-26-48-10-40Z', a) + p('M36-14C70-30 72-60 60-74C46-52 26-48 10-40Z', b) + p('M-36-14C-24-60-10-78 0-88C10-78 24-60 36-14C14-24-14-24-36-14Z', G) + c(-60, -76, 8, W) + c(60, -76, 8, W) + c(0, -90, 8, W);
@@ -156,6 +158,7 @@ function save(file, svg) {
   fs.writeFileSync(full, svg + '\n'); written++;
 }
 for (let s = 0; s < 4; s++) for (let rank = 2; rank <= 14; rank++) save(`cards/${'shcd'[s]}${rank}.svg`, playingCard(rank, s));
+for (const n of Object.keys(BX.RULES.goldPrice)) save(`cards/gold${n}.svg`, goldCard(n));
 for (const j of BX.JOKERS) save(`jokers/${j.id}.svg`, jokerCard(j.rarity, JOKERS[j.id] || ['#44506a', g(100, 116, 1, 0, cap(R, B) + face())]));
 for (const b of BX.BOSSES) save(`bosses/${b.id}.svg`, bossBadge(BOSSES[b.id] || ['#333', eyes()]));
 const missing = [...BX.JOKERS.filter(j => !JOKERS[j.id]), ...BX.BOSSES.filter(b => !BOSSES[b.id])].map(x => x.id);

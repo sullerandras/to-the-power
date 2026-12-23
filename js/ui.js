@@ -23,7 +23,7 @@
     const badges = BX.badges(c), off = BX.isDebuffed(S, c);
     const title = [BX.cardName(c), ...badges.map(b => b.long), off ? 'Disabled by this boss' : ''].filter(Boolean).join('\n');
     return `<div class="card ${cls} ${off ? 'off' : ''}" data-id="${c.id}" title="${title}" ${act ? `data-act="${act}" role="button" tabindex="0" aria-pressed="${cls.includes('sel')}" aria-label="${title}"` : ''} ${drag ? 'draggable="true" data-list="hand"' : ''}>
-      ${pop ? '<div class="pop"></div>' : ''}<img src="assets/cards/${'shcd'[c.s]}${c.r}.svg" alt="${BX.cardName(c)}" draggable="false">
+      ${pop ? '<div class="pop"></div>' : ''}<img src="assets/cards/${c.gold ? `gold${c.gold}` : 'shcd'[c.s] + c.r}.svg" alt="${BX.cardName(c)}" draggable="false">
       <div class="badges">${badges.map(b => `<span class="${b.kind}">${b.short}</span>`).join('')}</div></div>`;
   };
   const bossHTML = (id, n) => `<div class="boss"><img src="assets/bosses/${id}.svg" alt=""><div><div class="dim">Boss ${n}</div><h2>${BX.BOSSES_BY_ID[id].name}</h2></div></div>`;
@@ -92,7 +92,7 @@
   /* ---------- Centre ---------- */
   function formulaHTML() {
     let f = { title: 'Select cards to see their hand', note: '', chips: '–', mult: '–', exp: '–', score: '–' };
-    const sel = S.hand.filter(id => V.sel.has(id));
+    const sel = S.hand.filter(id => V.sel.has(id) && !BX.card(S, id).gold);
     if (V.anim) f = V.anim.f;
     else if (sel.length) {
       const ev = BX.evaluate(BX.cards(S, sel), BX.mods(S)), sum = k => BX.num(BX.handParts(S, ev).reduce((n, p) => n + p[k], k === 'exp' ? 1 : 0));
@@ -106,7 +106,12 @@
   const addsHTML = (chips, mult, exp) => [['chips', chips], ['mult', mult], ['exp', exp]].filter(([, n]) => n > 1e-9).map(([k, n]) => `<span class="${k}">+${BX.num(n)}${k === 'exp' ? ' exp' : ''}</span>`).join(' ');
   // Every hand type in the selected cards, with what it adds.
   const typesHTML = () => `<div class="types">${BX.handParts(S, BX.evaluate(BX.cards(S, S.hand.filter(id => V.sel.has(id))), BX.mods(S)))
-    .map(p => `<div><span>${BX.HANDS[p.type].name} <span class="dim">level ${p.lv}</span></span><b>${addsHTML(p.chips, p.mult, p.exp)}</b></div>`).join('')}</div>`;
+    .map(p => `<div><span>${BX.HANDS[p.type].name} <span class="dim">level ${p.lv}</span></span><b>${addsHTML(p.chips, p.mult, p.exp)}</b></div>`).join('')}${goldHTML()}</div>`;
+  const goldNow = () => BX.goldEffect(BX.cards(S, S.hand.filter(id => !V.sel.has(id))));
+  const goldHTML = () => {
+    const { pay, lose } = goldNow();
+    return pay.length ? `<div><span>Gold cards${lose.length ? ` <span class="dim">then lose ${lose.map(BX.cardName).join(' ')}, unless this hand wins</span>` : ''}</span><b class="money">+$${pay.reduce((n, c) => n + c.gold, 0)}</b></div>` : '';
+  };
   function drawCenter() {
     $('center').style.setProperty('--n', Math.max(RULES.handSize, S.hand.length));   // phones size and arrange the cards by these
     $('center').style.setProperty('--cols', Math.ceil(Math.max(RULES.handSize, S.hand.length) / 2));
@@ -114,10 +119,10 @@
     if (!V.anim && S.phase === 'over') return drawOver();
     if (!V.anim && S.phase === 'shop') return drawShop();
     const problem = BX.playProblem(S, [...V.sel]), a = V.anim;
-    const hand = a ? a.held : BX.cards(S, S.hand);
+    const hand = a ? a.held : BX.cards(S, S.hand), lose = a || problem ? [] : goldNow().lose;
     $('center').innerHTML = `${formulaHTML()}
       <div id="table" class="row">${a ? a.played.map(c => cardHTML(c, { pop: true })).join('') : V.sel.size && !problem ? typesHTML() : `<span class="hint">${V.sel.size ? problem : 'Select up to 5 cards to play or discard. Drag cards to change their scoring order.'}</span>`}</div>
-      <div id="hand" class="row">${hand.map(c => cardHTML(c, a ? { pop: true } : { cls: V.sel.has(c.id) ? 'sel' : '', act: 'card', drag: true, pop: true })).join('')}</div>
+      <div id="hand" class="row">${hand.map(c => cardHTML(c, a ? { pop: true } : { cls: V.sel.has(c.id) ? 'sel' : lose.includes(c) ? 'lose' : '', act: 'card', drag: true, pop: true })).join('')}</div>
       <div class="actions">${a ? '<button class="primary" data-act="skip">Skip to result</button>' : `
         <button class="primary" data-act="play" ${problem ? 'disabled' : ''}>Play hand</button>
         <button class="second" data-act="discard" ${!S.discards || !V.sel.size ? 'disabled' : ''}>Discard</button><span class="gap"></span>
@@ -146,6 +151,7 @@
     const offer = (o, i) => {
       let pic, name, sub = '', text;
       if (o.t === 'joker') { const d = BX.joker(o.id); pic = `<img src="assets/jokers/${d.id}.svg" alt="">`; name = d.name; sub = `<span class="rarity ${d.rarity}">${BX.RARITIES[d.rarity].name}</span>`; text = BX.jokerText(d); }
+      else if (o.gold) { pic = `<div class="icon money">$${o.gold}</div>`; name = 'Gold Card'; text = `Adds a $${o.gold} gold card to your deck. ${BX.goldText('it')}. Can't be played, upgraded or duplicated. The next one costs $${RULES.goldRise} more.`; }
       else if (o.t === 'up') { const u = BX.UPGRADES_BY_ID[o.id]; pic = `<div class="icon ${u.kind}">${u.icon}</div>`; name = u.name; text = `${u.text}. Choose ${u.pick > 1 ? `up to ${u.pick} cards` : '1 card'}.`; }
       else {
         const lv = S.hands[o.id].lv, a = BX.handStats(o.id, lv, S), b = BX.handStats(o.id, lv + o.levels, S);
@@ -242,7 +248,7 @@
     const u = BX.UPGRADES_BY_ID[S.shop[p.i].id], grid = document.querySelector('.picker .deck'), top = grid ? grid.scrollTop : 0;
     $('modal').innerHTML = `<div class="veil"><div class="sheet picker" role="dialog" aria-modal="true" aria-label="${u.name}"><div><h2>${u.name}</h2>
       <p>${u.text}. Choose ${u.pick > 1 ? `up to ${u.pick} cards` : '1 card'}.</p></div>
-      <div class="deck">${sortedDeck().map(c => cardHTML(c, { cls: p.sel.has(c.id) ? 'sel' : '', act: 'pick' })).join('')}</div>
+      <div class="deck">${sortedDeck().filter(c => !c.gold).map(c => cardHTML(c, { cls: p.sel.has(c.id) ? 'sel' : '', act: 'pick' })).join('')}</div>
       <div class="actions"><button data-act="cancel">Cancel</button><button class="primary" data-act="apply" ${p.sel.size ? '' : 'disabled'}>Buy for $${S.shop[p.i].cost}</button></div></div></div>`;
     document.querySelector('.picker .deck').scrollTop = top;
   }
@@ -336,7 +342,7 @@
     shop() { BX.enterShop(S); V.last = null; },
     reroll() { if (BX.reroll(S)) sound('shuffle'); },
     rerollBoss() { if (BX.rerollBoss(S)) sound('shuffle'); },
-    buy(d) { if (S.shop[d.i].t === 'up') V.picker = { i: +d.i, sel: new Set() }; else if (BX.buy(S, +d.i)) sound(S.shop[d.i].t === 'level' ? 'upgrade' : 'buy'); },
+    buy(d) { if (S.shop[d.i].t === 'up' && !S.shop[d.i].gold) V.picker = { i: +d.i, sel: new Set() }; else if (BX.buy(S, +d.i)) sound(S.shop[d.i].t === 'level' ? 'upgrade' : 'buy'); },
     pick(d) {
       const { sel, i } = V.picker, id = +d.id, max = BX.UPGRADES_BY_ID[S.shop[i].id].pick;
       if (sel.has(id)) { sel.delete(id); sound('deselect'); } else { sound('select'); if (sel.size >= max) sel.delete([...sel][0]); sel.add(id); }
@@ -428,6 +434,7 @@
   // Negative jokers existed for a short while: each becomes an extra slot.
   S.jokers.filter(j => j.neg).forEach(j => { delete j.neg; S.perks.slot = BX.perkCount(S, 'slot') + 1; });
   if (S.phase === 'shop' && !S.special) BX.offerPerk(S);   // saved in a shop from before each had one
+  if (S.shop) S.shop = S.shop.filter(o => o.id !== 'money');   // Gilding is no longer sold
   if (S.sort === 'manual') BX.sortHand(S, 'suit');   // runs saved before dragging stopped switching sorting off
   // Offline play. Refused when opened as a file, which needs no connection anyway.
   if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { /* play online only */ });

@@ -91,6 +91,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; paddi
 .card img { width: 100%; display: block; border-radius: 8px; aspect-ratio: 250 / 350; }
 .card.sel { transform: translateY(-14px); }
 .card.sel img { outline: 4px solid var(--exp); }
+.card.lose img { outline: 3px dashed var(--mult); }
 .card.off img { filter: grayscale(1) brightness(.62); }
 #table .card { cursor: default; text-align: center; }
 .badges { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; margin-top: 3px; min-height: 20px; }
