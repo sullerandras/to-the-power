@@ -3,7 +3,7 @@
 importScripts('js/core.js', 'js/jokers.js', 'js/content.js');   // for the list of pictures; a change in these also reinstalls this worker
 
 const CACHE = 'to-the-power';
-const CODE = ['./', 'manifest.webmanifest', 'css/style.css', ...['core', 'jokers', 'content', 'game', 'sound', 'drag', 'ui'].map(f => `js/${f}.js`)];
+const CODE = ['./', 'manifest.webmanifest', 'css/style.css', ...['version', 'core', 'jokers', 'content', 'game', 'sound', 'drag', 'ui'].map(f => `js/${f}.js`)];
 const PICTURES = [
   ...[180, 192, 512].map(n => `assets/icons/icon-${n}.png`),
   ...BX.JOKERS.map(j => `assets/jokers/${j.id}.svg`),
@@ -28,6 +28,7 @@ self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(refresh(
 self.addEventListener('fetch', e => {
   const { request } = e, page = request.mode === 'navigate';
   if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
+  if (request.cache === 'no-store') return;   // the check for a newer version must not get the copy
   const saved = caches.open(CACHE).then(c => c.match(page ? './' : request, { ignoreSearch: true }));
   e.respondWith(saved.then(res => res || fetch(request)));
   if (page) e.waitUntil(saved.then(refresh).catch(() => { /* offline: keep the copy we have */ }));

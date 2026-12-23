@@ -344,3 +344,11 @@ test('offline play saves every file the game uses', () => {
   for (const f of files) assert.ok(fs.existsSync(path.join(root, f)), f);
   for (const dir of ['js', 'css', 'assets/cards', 'assets/bosses', 'assets/jokers']) for (const f of fs.readdirSync(path.join(root, dir))) assert.ok(files.includes(`${dir}/${f}`), `${dir}/${f}`);
 });
+
+test('the version number is raised when the game differs from the published one', t => {
+  const git = (...a) => require('node:child_process').execFileSync('git', a, { cwd: `${__dirname}/..`, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const number = s => +s.match(/VERSION = (\d+)/)[1];
+  let published;
+  try { published = number(git('show', 'origin/master:js/version.js')); } catch { return t.skip('no published version to compare with'); }
+  if (git('diff', '--name-only', 'origin/master', '--', 'js', 'css', 'assets', 'index.html', 'sw.js', 'manifest.webmanifest')) assert.ok(number(require('node:fs').readFileSync(`${__dirname}/../js/version.js`, 'utf8')) > published);
+});

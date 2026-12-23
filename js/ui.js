@@ -42,7 +42,14 @@
         <label>Scoring speed <select class="speed">${['slow', 'normal', 'fast', 'instant'].map(x => `<option value="${x}" ${x === prefs.speed ? 'selected' : ''}>${x[0].toUpperCase() + x.slice(1)}</option>`).join('')}</select></label>
         <label>Sound <select class="volume">${Object.keys(BX.VOLUMES).map(x => `<option value="${x}" ${x === prefs.volume ? 'selected' : ''}>${x[0].toUpperCase() + x.slice(1)}</option>`).join('')}</select></label>
         ${canFull ? `<button class="compact" data-act="full">${fullLabel()}</button>` : ''}
-        <div class="pair"><button data-act="all">All jokers</button><button data-act="decks">New run</button></div></div>`;
+        <div class="pair"><button data-act="all">All jokers</button><button data-act="decks">New run</button></div><div class="version">${versionText()}</div></div>`;
+  // The game starts from a copy saved on the device, which can be older than the published one.
+  let latest = null;   // the published version, 0 when it can't be reached
+  const versionText = () => `Version ${BX.VERSION}${latest === null ? '' : !latest ? " (can't check for updates)" : latest > BX.VERSION ? `. Version ${latest} is out: close and reopen the game to get it` : ' (latest)'}`;
+  async function checkVersion() {
+    try { latest = +(await (await fetch('js/version.js', { cache: 'no-store' })).text()).match(/VERSION = (\d+)/)[1]; } catch { latest = 0; }
+    document.querySelectorAll('.version').forEach(e => { e.textContent = versionText(); });
+  }
 
   /* ---------- Left ---------- */
   function drawLeft() {
@@ -428,6 +435,10 @@
   if (S.sort === 'manual') BX.sortHand(S, 'suit');   // runs saved before dragging stopped switching sorting off
   // Offline play. Refused when opened as a file, which needs no connection anyway.
   if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { /* play online only */ });
+  if (location.protocol !== 'file:') {
+    checkVersion();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });   // phones keep the game open in the background
+  }
   BX.debug = () => S;   // handy in the browser console
   draw();
 })(globalThis.BX = globalThis.BX || {});

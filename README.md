@@ -18,6 +18,7 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 - **Decks, bosses, card upgrades and permanent upgrades (with their prices):** `js/content.js`.
 - **Sounds:** `js/sound.js`. They are made from tones and noise in the browser, so there are no audio files.
 - **Pictures:** replace any file in `assets/`. `node tools/make-art.js` draws the missing ones; `--force` redraws all of them, including ones you replaced.
+- **Version number:** raise it in `js/version.js` for every push that changes the game. The game shows it at the bottom of the left panel (on phones: in Menu) and says whether it is the latest published one.
 - **A new js or css file:** also add it to `CODE` in `sw.js`, or it won't work offline. New jokers and bosses are picked up by themselves.
 
 ## Checks
