@@ -58,7 +58,15 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; paddi
 .joker p { font-size: 13.5px; line-height: 1.3; color: #dbe4e8; flex: 1; }
 .joker .tools { display: flex; gap: 4px; margin-top: 4px; }
 .joker .tools button { white-space: nowrap; padding: 1px 7px; font-size: 13px; font-weight: 500; }
-.joker[draggable=true] { cursor: grab; }
+.joker[data-list] { cursor: grab; }
+/* Reordering by dragging (js/drag.js) */
+[data-list] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#hand [data-list] { touch-action: none; }
+#jokers [data-list] { touch-action: pan-y; }   /* the page may still need to scroll here */
+.sorting, .sorting * { cursor: grabbing !important; }
+.sorting [data-list] { transition: translate .16s ease-out, transform .1s; }
+.sorting .lifted { transition: scale .1s; scale: 1.07; }
+.lifted img { box-shadow: 0 10px 22px #000a; }
 .muted img { filter: grayscale(1); opacity: .5; }
 /* Many jokers: only picture and name; a click opens the details. */
 .joker { position: relative; min-width: 0; }
@@ -188,7 +196,7 @@ details details { margin-left: 8px; border-color: #2c434f; }
   .foot { gap: 5px; } .foot > div { font-size: 14px; line-height: 1.3; } .foot .pair { grid-template-columns: 1fr 1fr; gap: 6px; } .foot .pair button { padding: 5px 2px; }
   #left .score .big:not(.long) { font-size: 28px; } #left .stats div { padding: 4px 10px; } #left .stats b { font-size: 20px; }
 }
-@media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .card, .sorting [data-list] { transition: none; } }
 
 /* Phones and other small screens. Side panels shrink to a header (portrait) or a slim column (landscape);
    the log, hands, deck and settings move into a menu, and joker texts into a dialog opened by a tap.
@@ -202,6 +210,7 @@ details details { margin-left: 8px; border-color: #2c434f; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   body { touch-action: manipulation; }
   .compact { display: block; }
+  #jokers [data-list] { touch-action: none; }   /* here the jokers never scroll, and can be a column */
   h1, #left .foot { display: none; }
   button { padding: 7px 12px; }
   select { font-size: 16px; }

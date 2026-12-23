@@ -3,7 +3,7 @@
 importScripts('js/core.js', 'js/jokers.js', 'js/content.js');   // for the list of pictures; a change in these also reinstalls this worker
 
 const CACHE = 'to-the-power';
-const CODE = ['./', 'manifest.webmanifest', 'css/style.css', ...['core', 'jokers', 'content', 'game', 'sound', 'ui'].map(f => `js/${f}.js`)];
+const CODE = ['./', 'manifest.webmanifest', 'css/style.css', ...['core', 'jokers', 'content', 'game', 'sound', 'drag', 'ui'].map(f => `js/${f}.js`)];
 const PICTURES = [
   ...[180, 192, 512].map(n => `assets/icons/icon-${n}.png`),
   ...BX.JOKERS.map(j => `assets/jokers/${j.id}.svg`),

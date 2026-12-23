@@ -36,6 +36,7 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 - Each shop offers one random permanent upgrade, which rerolls don't change. All of them in every shop was too easy.
 - Numbers are never covered by effects, and every scoring step can be found in the score log.
 - Dragging cards changes only the current hand; newly drawn cards are sorted in again.
+- Dragging is done with pointer events (`js/drag.js`), not the browser's own drag and drop, which hardly works on phones. The others move aside while you drag, so the order you see is the order you get.
 
 ## Next steps
 Balance: see [IDEAS.md](IDEAS.md). Also proposed, from the first real playthrough (flush at level 13, boss 16 reached, felt too easy):

@@ -23,7 +23,7 @@
   const cardHTML = (c, { cls = '', act = '', drag = false, pop = false, price = 0 } = {}) => {
     const badges = BX.badges(c), off = BX.isDebuffed(S, c);
     const title = [BX.cardName(c), ...badges.map(b => b.long), off ? 'Disabled by this boss' : ''].filter(Boolean).join('\n');
-    return `<div class="card ${cls} ${off ? 'off' : ''}" data-id="${c.id}" title="${title}" ${act ? `data-act="${act}" role="button" tabindex="0" aria-pressed="${cls.includes('sel')}" aria-label="${title}"` : ''} ${drag ? 'draggable="true" data-list="hand"' : ''}>
+    return `<div class="card ${cls} ${off ? 'off' : ''}" data-id="${c.id}" title="${title}" ${act ? `data-act="${act}" role="button" tabindex="0" aria-pressed="${cls.includes('sel')}" aria-label="${title}"` : ''} ${drag ? 'data-list="hand"' : ''}>
       ${pop ? '<div class="pop"></div>' : ''}<img src="assets/cards/${c.gold ? `gold${c.gold}` : 'shcd'[c.s] + c.r}.svg" alt="${BX.cardName(c)}" draggable="false">
       <div class="badges">${badges.map(b => `<span class="${b.kind}">${b.short}</span>`).join('')}</div>${price ? `<div class="price">$${price}</div>` : ''}</div>`;
   };
@@ -79,7 +79,7 @@
       const j = jokers[i];
       if (!j) return '<div class="joker empty">Joker slot</div>';
       const d = BX.joker(j.id), dis = V.anim ? 'disabled' : '';
-      return `<div class="joker ${active.has(j.uid) ? '' : 'muted'}" data-id="${j.uid}" draggable="true" data-list="jokers"><div class="pop"></div>
+      return `<div class="joker ${active.has(j.uid) ? '' : 'muted'}" data-id="${j.uid}" ${V.anim ? '' : 'data-list="jokers"'}><div class="pop"></div>
         <img src="assets/jokers/${d.id}.svg" alt="" draggable="false"><h3 class="${d.rarity}">${d.name}</h3>
         <p>${jokerInfo(j)}</p>
         ${jokerTools(j, i, dis)}
@@ -372,7 +372,8 @@
     const before = sound.count, done = ACTIONS[name](t.dataset);
     if (sound.count === before && name !== 'skip') sound('click');   // anything without a sound of its own
     if (done === false || name === 'play') return;
-    save(); draw();
+    save();
+    if (['sort', 'left', 'right'].includes(name)) BX.glide(draw); else draw();
   }
   document.addEventListener('click', act);
   addEventListener('resize', fitJokers);
@@ -407,23 +408,10 @@
     save(); draw();
   });
 
-  let dragged = null;
-  document.addEventListener('dragstart', e => {
-    const t = e.target.closest('[data-list]');
-    if (!t || V.anim) return e.preventDefault();
-    dragged = t.dataset; e.dataTransfer.setData('text/plain', t.dataset.id); e.dataTransfer.effectAllowed = 'move';
+  BX.sortable({
+    allowed: () => !V.anim,
+    move(list, from, to) { reorder(list, from, to); V.confirm = null; sound('select'); save(); draw(); },
   });
-  const dropTarget = e => { const t = e.target.closest && e.target.closest('[data-list]'); return dragged && t && t.dataset.list === dragged.list ? t : null; };
-  document.addEventListener('dragover', e => { if (dropTarget(e)) e.preventDefault(); });
-  document.addEventListener('drop', e => {
-    const t = dropTarget(e);
-    if (!t) return;
-    e.preventDefault();
-    const at = id => (dragged.list === 'hand' ? S.hand.indexOf(+id) : jokerAt(id));
-    reorder(dragged.list, at(dragged.id), at(t.dataset.id));
-    dragged = null; save(); draw();
-  });
-  document.addEventListener('dragend', () => { dragged = null; });
   // A joker without a picture yet still shows up.
   document.addEventListener('error', e => { if (e.target.tagName === 'IMG' && !e.target.dataset.fallback) { e.target.dataset.fallback = 1; e.target.src = 'assets/jokers/clown.svg'; } }, true);
 
