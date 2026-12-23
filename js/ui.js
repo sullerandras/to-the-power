@@ -19,12 +19,12 @@
 
   /* ---------- Pieces ---------- */
   const long = (s, n) => (String(s).length > n ? ' long' : '');
-  const cardHTML = (c, { cls = '', act = '', drag = false, pop = false } = {}) => {
+  const cardHTML = (c, { cls = '', act = '', drag = false, pop = false, price = 0 } = {}) => {
     const badges = BX.badges(c), off = BX.isDebuffed(S, c);
     const title = [BX.cardName(c), ...badges.map(b => b.long), off ? 'Disabled by this boss' : ''].filter(Boolean).join('\n');
     return `<div class="card ${cls} ${off ? 'off' : ''}" data-id="${c.id}" title="${title}" ${act ? `data-act="${act}" role="button" tabindex="0" aria-pressed="${cls.includes('sel')}" aria-label="${title}"` : ''} ${drag ? 'draggable="true" data-list="hand"' : ''}>
       ${pop ? '<div class="pop"></div>' : ''}<img src="assets/cards/${c.gold ? `gold${c.gold}` : 'shcd'[c.s] + c.r}.svg" alt="${BX.cardName(c)}" draggable="false">
-      <div class="badges">${badges.map(b => `<span class="${b.kind}">${b.short}</span>`).join('')}</div></div>`;
+      <div class="badges">${badges.map(b => `<span class="${b.kind}">${b.short}</span>`).join('')}</div>${price ? `<div class="price">$${price}</div>` : ''}</div>`;
   };
   const bossHTML = (id, n) => `<div class="boss"><img src="assets/bosses/${id}.svg" alt=""><div><div class="dim">Boss ${n}</div><h2>${BX.BOSSES_BY_ID[id].name}</h2></div></div>`;
 
@@ -160,7 +160,7 @@
       }
       const why = BX.buyProblem(S, i);
       return `<div class="offer ${o.sold ? 'sold' : ''}">${pic}<div class="body"><h4>${name}</h4>${sub}<p>${text}</p>
-        <button class="buy" data-act="buy" data-i="${i}" ${why ? 'disabled' : ''} title="${why || ''}">${o.sold ? 'Sold' : why === 'No free joker slot' ? 'Slots full' : why === 'Deck too small' ? why : `Buy $${o.cost}`}</button></div></div>`;
+        <button class="buy" data-act="buy" data-i="${i}" ${why ? 'disabled' : ''} title="${why || ''}">${o.sold ? 'Sold' : why === 'No free joker slot' ? 'Slots full' : why === 'Deck too small' ? why : `Buy ${o.id === 'copy' ? 'from ' : ''}$${o.cost}`}</button></div></div>`;
     };
     const group = (t, title) => `${title ? `<h3 class="kind">${title}</h3>` : ''}<div class="offers ${S.shop.filter(o => o.t === t).length > 3 ? 'four' : ''}">${S.shop.map((o, i) => (o.t === t ? offer(o, i) : '')).join('')}</div>`;
     const n = S.next, b = BX.BOSSES_BY_ID[n.id], cost = BX.rerollCost(S), bossCost = BX.bossRerollCost(S);
@@ -246,10 +246,11 @@
     }
     if (!p) { $('modal').innerHTML = ''; return; }
     const u = BX.UPGRADES_BY_ID[S.shop[p.i].id], grid = document.querySelector('.picker .deck'), top = grid ? grid.scrollTop : 0;
+    const o = S.shop[p.i], why = p.sel.size ? BX.buyProblem(S, p.i, [...p.sel]) : null;
     $('modal').innerHTML = `<div class="veil"><div class="sheet picker" role="dialog" aria-modal="true" aria-label="${u.name}"><div><h2>${u.name}</h2>
       <p>${u.text}. Choose ${u.pick > 1 ? `up to ${u.pick} cards` : '1 card'}.</p></div>
-      <div class="deck">${sortedDeck().filter(c => !c.gold).map(c => cardHTML(c, { cls: p.sel.has(c.id) ? 'sel' : '', act: 'pick' })).join('')}</div>
-      <div class="actions"><button data-act="cancel">Cancel</button><button class="primary" data-act="apply" ${p.sel.size ? '' : 'disabled'}>Buy for $${S.shop[p.i].cost}</button></div></div></div>`;
+      <div class="deck">${sortedDeck().filter(c => !c.gold).map(c => cardHTML(c, { cls: p.sel.has(c.id) ? 'sel' : '', act: 'pick', price: u.id === 'copy' && BX.offerCost(S, o, [c.id]) })).join('')}</div>
+      <div class="actions"><button data-act="cancel">Cancel</button><button class="primary" data-act="apply" ${p.sel.size && !why ? '' : 'disabled'}>${why ? `${why}: ` : 'Buy for '}$${BX.offerCost(S, o, [...p.sel])}${why ? ` (you have $${S.money})` : ''}</button></div></div></div>`;
     document.querySelector('.picker .deck').scrollTop = top;
   }
 

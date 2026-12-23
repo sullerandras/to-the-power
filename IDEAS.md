@@ -8,6 +8,9 @@ The main cause was a money loop: Gilding ($1 when scored) paid again on every Lo
 - **Gold cards instead of the Gilding badge.** A separate $2, $3 or $4 card. It can't be played, upgraded or duplicated. When you play a hand, each gold card left in your hand pays and is discarded, so it pays at most once per boss. Discarding it yourself pays nothing.
 - **Each gold card that pays also discards your strongest card left in hand** (most upgrades, then highest rank), against stalling. Switch it off with `goldDiscards: false` in `RULES` to compare.
 - A gold card costs what it pays, plus $1 for each one already bought.
+- **Duplicate priced by what it copies:** $5 + half the price of the card's upgrades (`copyShare` in `RULES`). A price that only doubles ($10, $20, $40...) would still make it cheap to copy one monster card at the end. Chips gained from Growth count too.
+
+Gold cards felt fine in a real run (boss 13, $31): shredding most other cards gives about one in hand every round.
 
 Simulated with gold cards: no runaway runs (34% before), and the median run ends at about the same boss. But a gold card pays only about 1 boss in 4 early on, and 1 in 10 later, because it has to be in hand while you play. So it doesn't fix the tight early money. If it feels too weak when playing: higher payouts ($4-$6), or show it in the shop more often (`weight` in `js/content.js`).
 
@@ -15,7 +18,6 @@ Simulated with gold cards: no runaway runs (34% before), and the median run ends
 Prices and shop:
 - The reroll price never resets, it keeps going up through the whole run.
 - Rerolls change only the jokers, not hand levels and card upgrades, so each shop has a limited amount to buy (as in Balatro and Cardlike). Probably instead of the rising reroll price, not on top of it.
-- Duplicate priced by what it copies: $5 + half the value of the card's upgrades. A price that only doubles ($10, $20, $40...) still makes it cheap to copy one monster card at the end.
 - Loop, or all card upgrades, cost more with each one bought. +30% each time worked in simulations, doubling was too harsh.
 
 Five of a kind is always the best plan, which gets boring:

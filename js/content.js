@@ -60,7 +60,10 @@
   BX.goldText = what => `If left in hand when you play, ${what} pays and is discarded${BX.RULES.goldDiscards ? ', together with your strongest card left in hand' : ''}`;
   // Used by gold cards: the most upgrades, then the highest rank. Chips from Growth count too, 30 as one upgrade.
   const UNIT = { chips: 30, mult: 4, grow: 5, money: 1, retrigger: 1, magnet: 1, mentor: 1, exp: 0.03 }, FACTOR = { xmult: 1.4, held: 1.3 };
-  BX.upgradeCount = c => Object.entries(c.up).reduce((n, [k, v]) => n + (v ? Math.floor((FACTOR[k] ? Math.log(v) / Math.log(FACTOR[k]) : v / UNIT[k]) + 1e-6) : 0), 0);
+  const counts = c => Object.entries(c.up).map(([k, v]) => [k, v ? Math.floor((FACTOR[k] ? Math.log(v) / Math.log(FACTOR[k]) : v / UNIT[k]) + 1e-6) : 0]);
+  BX.upgradeCount = c => counts(c).reduce((n, [, x]) => n + x, 0);
+  // What the upgrades on a card cost in the shop, per card. The old $ badge is no longer sold; it was $4 for two cards.
+  BX.upgradeValue = c => counts(c).reduce((n, [k, x]) => { const u = BX.UPGRADES_BY_ID[k]; return n + x * (u ? u.cost / u.pick : 2); }, 0);
   BX.byStrength = (a, b) => BX.upgradeCount(b) - BX.upgradeCount(a) || b.r - a.r;
 
   /* Card upgrades. All of them stack, on any card, any number of times.
@@ -79,7 +82,7 @@
     { id: 'magnet', icon: '🧲', kind: 'money', name: 'Magnet', text: 'Drawn before other cards. The more magnets on a card, the earlier', pick: 1, cost: 5, weight: 5, apply: add('magnet', 1) },
     { id: 'mentor', icon: '✋Lv', kind: 'held', name: 'Mentor', text: 'If left in hand when you play, the hand type you played gains 1 level', pick: 1, cost: 6, weight: 4, apply: add('mentor', 1) },
     { id: 'exp', icon: '^.03', kind: 'exp', name: 'Power Rune', text: '+0.03 exp when scored', pick: 1, cost: 9, weight: 2, apply: add('exp', 0.03) },
-    { id: 'copy', icon: '⧉', kind: 'note', name: 'Duplicate', text: 'Add an exact copy to your deck', pick: 1, cost: 5, weight: 5,
+    { id: 'copy', icon: '⧉', kind: 'note', name: 'Duplicate', text: `Add an exact copy to your deck. The price goes up by ${Math.round(BX.RULES.copyShare * 100)}% of what the upgrades on the card cost`, pick: 1, cost: 5, weight: 5,
       apply: (c, S) => S.deck.push({ ...c, id: S.nextId++, up: { ...c.up } }) },
     { id: 'remove', icon: '✕', kind: 'note', name: 'Shredder', text: 'Remove from your deck', pick: 3, cost: 3, weight: 5,
       apply: (c, S) => { if (S.deck.length > BX.RULES.minDeck) S.deck = S.deck.filter(d => d.id !== c.id); } },

@@ -206,17 +206,19 @@
     return true;
   };
 
-  BX.buyProblem = (S, i) => {
+  // The price of an offer. Duplicate depends on the chosen card; without one this is the lowest price.
+  BX.offerCost = (S, o, cardIds = []) => o.cost + (o.id === 'copy' ? BX.cards(S, cardIds).reduce((n, c) => n + Math.round(RULES.copyShare * BX.upgradeValue(c)), 0) : 0);
+  BX.buyProblem = (S, i, cardIds = []) => {
     const o = S.shop[i];
     if (!o || o.sold) return 'Sold';
-    if (S.money < o.cost) return 'Not enough money';
+    if (S.money < BX.offerCost(S, o, cardIds)) return 'Not enough money';
     if (o.t === 'joker' && BX.freeSlots(S) <= 0) return 'No free joker slot';
     if (o.id === 'remove' && S.deck.filter(c => !c.gold).length < RULES.minDeck + BX.UPGRADES_BY_ID.remove.pick) return 'Deck too small';
     return null;
   };
   BX.buy = (S, i, cardIds = []) => {
-    if (S.phase !== 'shop' || BX.buyProblem(S, i)) return false;
-    const o = S.shop[i];
+    if (S.phase !== 'shop' || BX.buyProblem(S, i, cardIds)) return false;
+    const o = S.shop[i], cost = BX.offerCost(S, o, cardIds);
     if (o.gold) {
       S.deck.push({ id: S.nextId++, r: 0, s: 4, gold: o.gold, up: {} });
       S.goldBought = (S.goldBought || 0) + 1;
@@ -230,7 +232,7 @@
       const def = BX.joker(o.id);
       S.jokers.push({ uid: 'j' + S.nextId++, id: o.id, v: def.v || 0 });
     }
-    S.money -= o.cost; o.sold = true;
+    S.money -= cost; o.sold = true;
     return true;
   };
 

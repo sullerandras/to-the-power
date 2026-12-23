@@ -123,6 +123,17 @@ test('gold cards cannot be played, upgraded or copied, and cost more each time',
   assert.ok(BX.buy(T, 1)); assert.equal(T.deck.at(-1).gold, 4);
   assert.deepEqual([T.money, BX.goldCost(T, 4)], [96, 5]);
 });
+test('Duplicate costs more for a card with more upgrades', () => {
+  const T = shopWith(30), king = C('Kh', { chips: 105, grow: 5, mult: 12, xmult: 1.4 ** 4, retrigger: 2, magnet: 1 }), plain = C('2c');
+  T.deck.push(king, plain);
+  const offer = () => { T.shop = [{ t: 'up', id: 'copy', cost: 5 }]; };
+  offer(); assert.equal(BX.upgradeValue(king), 52);     // 3 × 1.5 + 2 + 3 × 1.5 + 4 × 6 + 2 × 6 + 5
+  assert.equal(BX.offerCost(T, T.shop[0], [king.id]), 31);
+  assert.equal(BX.buy(T, 0, [king.id]), false); assert.equal(T.money, 30);
+  assert.ok(BX.buy(T, 0, [plain.id])); assert.equal(T.money, 25);
+  offer(); T.money = 31; assert.ok(BX.buy(T, 0, [king.id])); assert.equal(T.money, 0);
+  assert.deepEqual(T.deck.at(-1).up, king.up);
+});
 test('a hand of only gold cards and no discards ends the run instead of getting stuck', () => {
   const S = deal(run(), [C('9s'), gold(2)], [gold(2), gold(3)]);
   S.discards = 1; BX.discard(S, [S.hand[0]]);
