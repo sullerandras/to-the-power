@@ -83,7 +83,7 @@ test('magnets are drawn first, also on copies, and more magnets come earlier', (
   assert.ok(BX.cards(S, S.draw.slice(-3)).every(c => c.up.magnet));   // the other three come next
   assert.equal(new Set([...S.hand, ...S.draw]).size, S.deck.length);
 });
-test('mentors left in hand level up the played type after it scores', () => {
+test('mentors left in hand level up one random played type after it scores', () => {
   const S = run(), m = C('2c', { mentor: 2 }), pair = cs('9s 9h');
   BX.scoreHand(S, pair, [m], true);
   assert.equal(S.hands.pair.lv, 1);
@@ -91,8 +91,14 @@ test('mentors left in hand level up the played type after it scores', () => {
   assert.equal(S.hands.pair.lv, 3);
   BX.scoreHand(S, [...pair, m], []);                    // played, not held: nothing
   assert.equal(S.hands.pair.lv, 3);
-  BX.scoreHand(S, cs('9s 9s 9s 9s 2s'), [m, C('3c', { mentor: 1 })]);
-  assert.deepEqual([S.hands.four.lv, S.hands.flush.lv, S.hands.pair.lv], [4, 4, 3]);
+  const hit = new Set();
+  for (let i = 0; i < 40; i++) {                        // four of a kind + flush: all levels go to one of them
+    const b = [S.hands.four.lv, S.hands.flush.lv];
+    BX.scoreHand(S, cs('9s 9s 9s 9s 2s'), [m]);
+    const up = [S.hands.four.lv - b[0], S.hands.flush.lv - b[1]];
+    assert.deepEqual(up.slice().sort(), [0, 2]); hit.add(up.join());
+  }
+  assert.equal(hit.size, 2); assert.equal(S.hands.pair.lv, 3);
   S.boss.id = 'frost'; BX.scoreHand(S, pair, [m]);      // disabled by the boss
   assert.equal(S.hands.pair.lv, 3);
 });
@@ -112,6 +118,15 @@ test('gold cards pay once when left in hand, and take the strongest other card a
   BX.play(T, [a.id, b.id]);
   assert.equal(T.phase, 'won'); assert.equal(T.money, 3 + T.reward.reduce((n, l) => n + l.money, 0));
   assert.ok(T.hand.includes(k.id));                     // the winning hand loses nothing
+});
+test('mentors are discarded after giving their levels, and do not shield strong cards from gold', () => {
+  const [a, b, m, k, x, g] = [...cs('9s 9h'), C('2c', { mentor: 9 }), C('Kc', { mult: 4 }), C('3d'), gold(2)];
+  const S = deal(run(), [a, b, m, k, x, g]);
+  BX.play(S, [a.id, b.id]);
+  assert.equal(S.hands.pair.lv, 10); assert.deepEqual(S.hand, [x.id]);
+  const T = deal(run([], 'frost'), [a, b, m, x]);       // disabled by the boss: stays
+  BX.play(T, [a.id, b.id]);
+  assert.equal(T.hands.pair.lv, 1); assert.ok(T.hand.includes(m.id));
 });
 test('The Tollkeeper can put you in debt, which earns no interest and comes off the reward', () => {
   const [a, b, k] = cs('9s 9h Kc'), S = deal(run([], 'toll'), [a, b, k]); S.target = B.of(1);

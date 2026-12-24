@@ -134,10 +134,11 @@
   const addsHTML = (chips, mult, exp) => [['chips', chips], ['mult', mult], ['exp', exp]].filter(([, n]) => n > 1e-9).map(([k, n]) => `<span class="${k}">+${BX.num(n)}${k === 'exp' ? ' exp' : ''}</span>`).join(' ');
   // Every hand type in the selected cards, with what it adds.
   const typesHTML = () => `<div class="types">${BX.handParts(S, BX.evaluate(BX.cards(S, S.hand.filter(id => V.sel.has(id))), BX.mods(S)))
-    .map(p => `<div><span>${BX.HANDS[p.type].name} <span class="dim">level ${p.lv}</span></span><b>${addsHTML(p.chips, p.mult, p.exp)}</b></div>`).join('')}${goldHTML()}</div>`;
-  const goldNow = () => BX.goldEffect(BX.cards(S, S.hand.filter(id => !V.sel.has(id))));
+    .map(p => `<div><span>${BX.HANDS[p.type].name} <span class="dim">level ${p.lv}</span></span><b>${addsHTML(p.chips, p.mult, p.exp)}</b></div>`).join('')}${mentorHTML()}${goldHTML()}</div>`;
+  const leavingNow = () => BX.leaving(S, BX.cards(S, S.hand.filter(id => !V.sel.has(id))));
+  const mentorHTML = () => leavingNow().taught.map(c => `<div><span>${BX.cardName(c)} <span class="dim">one of these types at random, then discarded</span></span><b class="held">+${c.up.mentor} level${c.up.mentor > 1 ? 's' : ''}</b></div>`).join('');
   const goldHTML = () => {
-    const { pay, lose } = goldNow();
+    const { pay, lose } = leavingNow();
     return pay.length ? `<div><span>Gold cards${lose.length ? ` <span class="dim">then lose ${lose.map(BX.cardName).join(' ')}, unless this hand wins</span>` : ''}</span><b class="money">+$${pay.reduce((n, c) => n + c.gold, 0)}</b></div>` : '';
   };
   // keepCards: during a swipe the card elements must stay, or the browser loses track of the finger.
@@ -148,7 +149,7 @@
     if (!V.anim && S.phase === 'over') return drawOver();
     if (!V.anim && S.phase === 'shop') return drawShop();
     const problem = BX.playProblem(S, [...V.sel]), a = V.anim;
-    const hand = a ? a.held : BX.cards(S, S.hand), lose = a || problem ? [] : goldNow().lose;
+    const hand = a ? a.held : BX.cards(S, S.hand), now = a || problem ? null : leavingNow(), lose = now ? [...now.taught, ...now.lose] : [];
     const html = `${formulaHTML()}
       <div id="table" class="row">${a ? a.played.map(c => cardHTML(c, { pop: true })).join('') : V.sel.size && !problem ? typesHTML() : `<span class="hint">${V.sel.size ? problem : 'Select up to 5 cards to play or discard: click them, or swipe across them. Drag a card upward to move it.'}</span>`}</div>
       <div id="hand" class="row">${hand.map(c => cardHTML(c, a ? { pop: true } : { cls: V.sel.has(c.id) ? 'sel' : lose.includes(c) ? 'lose' : '', act: 'card', drag: true, pop: true })).join('')}</div>

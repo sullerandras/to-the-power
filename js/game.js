@@ -79,10 +79,11 @@
     S.log[S.log.length - 1].state = 'lost'; S.phase = 'over';
   }
 
-  /* What the gold cards among the held cards do: `pay` are the gold cards, `lose` the strongest others, one for each. */
-  BX.goldEffect = held => {
-    const pay = held.filter(c => c.gold);
-    return { pay, lose: RULES.goldDiscards ? held.filter(c => !c.gold).sort(BX.byStrength).slice(0, pay.length) : [] };
+  /* What leaves the hand after a play: `taught` are the Mentors that gave their levels, `pay` the gold cards,
+     `lose` the strongest others, one for each gold card. Mentors go first, so they can't take the place of a strong card. */
+  BX.leaving = (S, held) => {
+    const pay = held.filter(c => c.gold), taught = BX.mentors(S, held);
+    return { taught, pay, lose: RULES.goldDiscards ? held.filter(c => !c.gold && !taught.includes(c)).sort(BX.byStrength).slice(0, pay.length) : [] };
   };
 
   /* Reason the selection can't be played, or null. */
@@ -119,9 +120,9 @@
     S.usedTypes.push(BX.handKey(res));
     res.names.forEach(t => { S.hands[t].played++; });
     S.score = B.add(S.score, res.score);
-    const won = B.cmp(S.score, S.target) >= 0, { pay, lose } = BX.goldEffect(held), gone = won ? pay : [...pay, ...lose];
+    const won = B.cmp(S.score, S.target) >= 0, { taught, pay, lose } = BX.leaving(S, held), gone = won ? pay : [...taught, ...pay, ...lose];
     pay.forEach(c => { S.money += c.gold; res.steps.push({ id: c.id, s: BX.cardName(c), k: 'money', a: `+$${c.gold}`, b: '', t: '' }); });
-    if (!won) lose.forEach(c => res.steps.push({ id: c.id, s: BX.cardName(c), k: 'note', a: 'discarded', b: '', t: '' }));
+    if (!won) [...taught, ...lose].forEach(c => res.steps.push({ id: c.id, s: BX.cardName(c), k: 'note', a: 'discarded', b: '', t: '' }));
     const entry = S.log[S.log.length - 1];
     entry.score = S.score;
     entry.hands.push({

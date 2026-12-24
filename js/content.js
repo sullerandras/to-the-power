@@ -80,7 +80,7 @@
     { id: 'held', icon: '×1.3', kind: 'held', name: 'Anchor', text: '×1.3 mult while left in hand', pick: 1, cost: 5, weight: 5, apply: times('held', 1.3) },
     { id: 'retrigger', icon: '↻', kind: 'note', name: 'Loop', text: 'Scores 1 extra time', pick: 1, cost: 6, weight: 5, apply: add('retrigger', 1) },
     { id: 'magnet', icon: '🧲', kind: 'money', name: 'Magnet', text: 'Drawn before other cards. The more magnets on a card, the earlier', pick: 1, cost: 5, weight: 5, apply: add('magnet', 1) },
-    { id: 'mentor', icon: '✋Lv', kind: 'held', name: 'Mentor', text: 'If left in hand when you play, the hand type you played gains 1 level', pick: 1, cost: 6, weight: 4, apply: add('mentor', 1) },
+    { id: 'mentor', icon: '✋Lv', kind: 'held', name: 'Mentor', text: 'If left in hand when you play, one random hand type in the played hand gains 1 level, then this card is discarded', pick: 1, cost: 6, weight: 4, apply: add('mentor', 1) },
     { id: 'exp', icon: '^.03', kind: 'exp', name: 'Power Rune', text: '+0.03 exp when scored', pick: 1, cost: 9, weight: 2, apply: add('exp', 0.03) },
     { id: 'copy', icon: '⧉', kind: 'note', name: 'Duplicate', text: `Add an exact copy to your deck. The price goes up by ${Math.round(BX.RULES.copyShare * 100)}% of what the upgrades on the card cost`, pick: 1, cost: 5, weight: 5,
       apply: (c, S) => S.deck.push({ ...c, id: S.nextId++, up: { ...c.up } }) },
@@ -119,7 +119,7 @@
     if (u.held) out.push({ kind: 'held', short: `✋×${+u.held.toFixed(2)}`, long: `×${n(u.held)} mult while left in hand` });
     if (u.retrigger) out.push({ kind: 'note', short: `↻${u.retrigger}`, long: `Scores ${u.retrigger} extra time${u.retrigger > 1 ? 's' : ''}` });
     if (u.magnet) out.push({ kind: 'money', short: `🧲${u.magnet > 1 ? u.magnet : ''}`, long: `Drawn before other cards (${u.magnet} magnet${u.magnet > 1 ? 's' : ''})` });
-    if (u.mentor) out.push({ kind: 'held', short: `✋Lv+${u.mentor}`, long: `If left in hand, the hand type you play gains ${u.mentor} level${u.mentor > 1 ? 's' : ''}` });
+    if (u.mentor) out.push({ kind: 'held', short: `✋Lv+${u.mentor}`, long: `If left in hand, one random hand type you play gains ${u.mentor} level${u.mentor > 1 ? 's' : ''}, then this card is discarded` });
     if (u.money) out.push({ kind: 'money', short: `$${u.money}`, long: `$${u.money} when scored` });
     return out;
   };

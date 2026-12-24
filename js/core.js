@@ -222,6 +222,9 @@
     return out;
   };
 
+  // The held cards that will give levels: Mentors the boss doesn't disable.
+  BX.mentors = (S, held) => held.filter(c => c.up.mentor && !BX.isDebuffed(S, c));
+
   /* ---------- Scoring. Returns the result plus every step, for animation and log. ----------
      dry = true changes nothing in the run, but leaves out what grows while the hand scores (used by simulated players).
      For the exact score of a hand use BX.preview. */
@@ -299,12 +302,12 @@
     let score = B.floor(B.mul(chips, B.pow(mult, exp)));
     const repeated = boss.noRepeat && S.usedTypes.includes(BX.handKey(ev));
     if (repeated) { score = B.of(0); step(bossWho, 'note', 'repeated hand type scores 0', '', ''); }
-    // Mentor cards left in hand raise the played type for the next hand. A combined hand (four of a kind + flush) raises both.
-    if (!dry) held.filter(c => c.up.mentor && !BX.isDebuffed(S, c)).forEach(c => ev.names.forEach(t => {
-      const n = c.up.mentor, h = S.hands[t], b = h.lv;
+    // Each Mentor card left in hand raises one random type of the played hand, for the next hand. BX.play then discards it.
+    if (!dry) BX.mentors(S, held).forEach(c => {
+      const t = ev.names[Math.floor(BX.rnd(S) * ev.names.length)], n = c.up.mentor, h = S.hands[t], b = h.lv;
       h.lv += n;
       step({ id: c.id, name: `${BX.cardName(c)} (in hand), ${BX.HANDS[t].name}` }, 'grow', `+${n} level${n > 1 ? 's' : ''}`, b, h.lv);
-    }));
+    });
     return { type: ev.type, names: ev.names, lv, ev, steps, score, repeated, money, chips: dry ? '' : B.fmt(chips), mult: dry ? '' : B.fmt(mult), exp: dry ? '' : num(exp) };
   };
 })(globalThis.BX = globalThis.BX || {});
