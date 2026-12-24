@@ -190,7 +190,8 @@
       else if (o.gold) { pic = `<div class="icon money">$${o.gold}</div>`; name = 'Gold Card'; text = `Adds a $${o.gold} gold card to your deck. ${BX.goldText('it')}. Can't be played, upgraded or duplicated. The next one costs $${RULES.goldRise} more.`; }
       else if (o.t === 'up') { const u = BX.UPGRADES_BY_ID[o.id]; pic = `<div class="icon ${u.kind}">${u.icon}</div>`; name = u.name; text = `${u.text}. Choose ${u.pick > 1 ? `up to ${u.pick} cards` : '1 card'}.`; }
       else {
-        const lv = S.hands[o.id].lv, a = BX.handStats(o.id, lv, S), b = BX.handStats(o.id, lv + o.levels, S);
+        const lv = S.hands[o.id].lv - (o.sold ? o.levels : 0),   // once bought, keep showing what it did
+          a = BX.handStats(o.id, lv, S), b = BX.handStats(o.id, lv + o.levels, S);
         pic = `<div class="icon">+${o.levels}</div>`; name = BX.HANDS[o.id].name;
         text = `Level ${lv} → ${lv + o.levels}<br><span class="chips">+${b.chips - a.chips} chips</span>, <span class="mult">+${b.mult - a.mult} mult</span>${b.exp > a.exp ? `, <b class="exp">+${BX.num(b.exp - a.exp)} exp</b>` : ''}`;
       }
