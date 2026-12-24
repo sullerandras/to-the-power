@@ -39,6 +39,7 @@
 
   BX.startBoss = S => {
     S.boss = S.next; S.next = null; S.phase = 'play';
+    S.crystalOn = !!(S.crystal && S.crystal.sold); S.crystal = null;   // a Crystal Ball works for one boss
     const m = BX.mods(S);
     S.target = BX.targetFor(S, S.boss);
     S.score = B.of(0);
@@ -93,14 +94,26 @@
     return null;
   };
 
-  BX.play = (S, ids) => {
-    if (BX.playProblem(S, ids)) return null;
+  // Pays for the play and scores it. Changes the run: BX.preview gives it a copy.
+  function scorePlay(S, ids) {
     ids = S.hand.filter(id => ids.includes(id));
     const played = BX.cards(S, ids), held = BX.cards(S, S.hand.filter(id => !ids.includes(id)));
-    const boss = BX.boss(S);
+    const { toll } = BX.boss(S);
     S.plays--; S.playsUsed++;
-    if (boss.toll) S.money -= boss.toll * played.length;   // may go below $0
-    const res = BX.scoreHand(S, played, held);
+    if (toll) S.money -= toll * played.length;   // may go below $0
+    return { played, held, res: BX.scoreHand(S, played, held) };
+  }
+  /* The exact result of playing these cards now, or null if they can't be played. The run stays as it is.
+     Only chance effects can differ, and those give money, never score. */
+  BX.preview = (S, ids) => {
+    if (BX.playProblem(S, ids)) return null;
+    const hands = Object.fromEntries(Object.entries(S.hands).map(([t, h]) => [t, { ...h }]));
+    return scorePlay({ ...S, hands, jokers: S.jokers.map(j => ({ ...j })), deck: S.deck.map(c => ({ ...c, up: { ...c.up } })) }, ids).res;
+  };
+
+  BX.play = (S, ids) => {
+    if (BX.playProblem(S, ids)) return null;
+    const boss = BX.boss(S), { played, held, res } = scorePlay(S, ids);
     S.money += res.money;
     S.usedTypes.push(BX.handKey(res));
     res.names.forEach(t => { S.hands[t].played++; });
@@ -153,6 +166,7 @@
     S.phase = 'shop'; S.rerolls = 0; S.bossRerolls = 0; S.hand = [];
     S.next = chooseBoss(S, S.boss.n + 1);
     BX.offerPerk(S);
+    S.crystal = BX.rnd(S) < RULES.crystalChance ? { sold: false } : null;   // rerolls don't change it
     stock(S);
   };
   // Levels cost more for a hand that already has many. Several at once are a little cheaper.
@@ -247,6 +261,15 @@
     if (S.phase !== 'shop' || sold || S.money < cost) return false;
     S.money -= cost; S.special = { id, sold: true };
     S.perks = { ...S.perks, [id]: BX.perkCount(S, id) + 1 };
+    return true;
+  };
+
+  // Crystal Ball: shows the real score of the selected cards during the next boss.
+  BX.crystalCost = S => RULES.crystalCost + RULES.crystalRise * (S.crystalsBought || 0);
+  BX.buyCrystal = S => {
+    const cost = BX.crystalCost(S);
+    if (S.phase !== 'shop' || !S.crystal || S.crystal.sold || S.money < cost) return false;
+    S.money -= cost; S.crystal = { sold: true }; S.crystalsBought = (S.crystalsBought || 0) + 1;
     return true;
   };
 

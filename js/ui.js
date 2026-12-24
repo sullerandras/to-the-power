@@ -98,10 +98,30 @@
   const fitJokers = () => { const e = $('jokers'); const n = e.children.length, w = e.clientWidth / n; e.classList.toggle('dense', w < 112); e.classList.toggle('tiny', w < 56); e.classList.toggle('many', n > 6); };
 
   /* ---------- Centre ---------- */
+  /* With a Crystal Ball: how the score changed since the same cards and jokers were last in another order. */
+  function orderNote(ids, score) {
+    const jokers = S.jokers.map(j => j.uid), set = a => a.slice().sort().join();
+    const key = [S.log.length, S.plays, S.discards, set(ids), set(S.hand), set(jokers)].join('|'), order = `${ids}|${jokers}`, old = V.order;
+    if (!old || old.key !== key) V.order = { key, order, score, note: '' };
+    else if (old.order !== order) {
+      const l = B.log(score) - B.log(old.score), up = l > 0, pct = (10 ** Math.abs(l) - 1) * 100;
+      const text = pct < 0.01 ? 'Same score in this order' : pct < 10 ? `${up ? '+' : '−'}${BX.num(up ? pct : (1 - 10 ** l) * 100)}% from the new order` : `${up ? '×' : '÷'}${B.fmt(B.fromLog(Math.abs(l)))} from the new order`;
+      V.order = { key, order, score, note: Number.isFinite(l) ? `<b class="${pct < 0.01 ? '' : up ? 'money' : 'mult'}">${text}</b>` : '' };
+    }
+    return V.order.note;
+  }
+  function crystalFormula(ids) {
+    const r = BX.preview(S, ids), total = B.add(S.score, r.score), change = orderNote(ids, r.score);
+    const short = B.add(S.target, B.mul(total, -1));
+    const goal = r.repeated ? 'Already played: scores 0' : B.cmp(total, S.target) >= 0 ? 'Beats the boss' : `${B.fmt(short)} short`;
+    return { title: BX.handName(r), note: [change, goal].filter(Boolean).join(' · '), chips: r.chips, mult: r.mult, exp: r.exp, score: B.fmt(r.score) };
+  }
   function formulaHTML() {
     let f = { title: 'Select cards to see their hand', note: '', chips: '–', mult: '–', exp: '–', score: '–' };
     const sel = S.hand.filter(id => V.sel.has(id) && !BX.card(S, id).gold);
+    if (S.crystalOn) f.note = 'Crystal Ball: shows the real score';
     if (V.anim) f = V.anim.f;
+    else if (S.crystalOn && !BX.playProblem(S, [...V.sel])) f = crystalFormula(sel);
     else if (sel.length) {
       const ev = BX.evaluate(BX.cards(S, sel), BX.mods(S)), sum = k => BX.num(BX.handParts(S, ev).reduce((n, p) => n + p[k], k === 'exp' ? 1 : 0));
       const repeat = BX.boss(S).noRepeat && S.usedTypes.includes(BX.handKey(ev));
@@ -172,18 +192,24 @@
     };
     const group = (t, title) => `${title ? `<h3 class="kind">${title}</h3>` : ''}<div class="offers ${S.shop.filter(o => o.t === t).length > 3 ? 'four' : ''}">${S.shop.map((o, i) => (o.t === t ? offer(o, i) : '')).join('')}</div>`;
     const n = S.next, b = BX.BOSSES_BY_ID[n.id], cost = BX.rerollCost(S), bossCost = BX.bossRerollCost(S);
+    const crystalHTML = () => {
+      if (!S.crystal) return '';
+      const { sold } = S.crystal, price = BX.crystalCost(S);
+      return `<div class="offer perk ${sold ? 'sold' : ''}"><div class="icon note">🔮</div><div class="body"><h4>Crystal Ball</h4><p>Next boss only: see the real score of the selected cards before you play them, and what changing the order does</p>
+        <button class="buy" data-act="crystal" ${sold || S.money < price ? `disabled title="${sold ? 'Sold' : 'Not enough money'}"` : ''}>${sold ? 'Sold' : `Buy $${price}`}</button></div></div>`;
+    };
     const perkHTML = () => {
       const { id, sold } = S.special, p = BX.PERKS_BY_ID[id], price = BX.perkCost(S, id);
       const now = { hand: BX.handSize(S), slot: BX.jokerSlots(S) }[id];
       const have = BX.PERKS.filter(q => BX.perkCount(S, q.id)).map(q => `<span title="${q.text}">${q.name}${BX.perkCount(S, q.id) > 1 ? ` ×${BX.perkCount(S, q.id)}` : ''}</span>`);
       return `<div class="offers perks"><div class="offer perk ${sold ? 'sold' : ''}"><div class="icon ${p.kind}">${p.icon}</div><div class="body"><h4>${p.name}</h4><p>${p.text}${now ? ` (now ${now})` : ''}</p>
         <button class="buy" data-act="perk" ${sold || S.money < price ? `disabled title="${sold ? 'Sold' : 'Not enough money'}"` : ''}>${sold ? 'Sold' : `Buy $${price}`}</button></div></div>
-        ${have.length ? `<p class="have"><b>You have</b> ${have.join(', ')}</p>` : ''}</div>`;
+        ${crystalHTML()}${have.length ? `<p class="have"><b>You have</b> ${have.join(', ')}</p>` : ''}</div>`;
     };
     $('center').innerHTML = `<div class="sheet shophead"><img src="assets/bosses/${n.id}.svg" alt=""><div class="grow1"><h2>Next boss: ${b.name}</h2>
       <div>Boss ${n.n}, target <b>${B.fmt(BX.targetFor(S, n))}</b></div><div class="twist">${b.text}</div></div>
       <button data-act="rerollBoss" ${S.money < bossCost ? 'disabled' : ''}>Change boss $${bossCost}</button><button class="primary" data-act="next">Fight</button></div>
-      <div class="shop"><h3 class="kind">Permanent upgrade (each shop has a different one)</h3>${perkHTML()}
+      <div class="shop"><h3 class="kind">Permanent upgrade (each shop has a different one)${S.crystal ? ', and a one-time offer' : ''}</h3>${perkHTML()}
       <div class="shopbar"><h3 class="kind">Jokers</h3><button data-act="reroll" ${cost && S.money < cost ? 'disabled' : ''}>Reroll shop $${cost}</button></div>${group('joker')}${group('level', `Hand levels (every ${BX.expEvery(S)}th level adds +${RULES.expStep} exp)`)}${group('up', 'Card upgrades (they stack on the same card)')}</div>`;
   }
 
@@ -356,6 +382,7 @@
       const { sel, i } = V.picker, id = +d.id, max = BX.UPGRADES_BY_ID[S.shop[i].id].pick;
       if (sel.has(id)) { sel.delete(id); sound('deselect'); } else { sound('select'); if (sel.size >= max) sel.delete([...sel][0]); sel.add(id); }
     },
+    crystal() { if (BX.buyCrystal(S)) sound('upgrade'); },
     perk() { if (BX.buyPerk(S)) sound('upgrade'); },
     all() { menu(false); V.all = true; }, closeAll() { V.all = false; },
     cancel() { V.picker = null; },

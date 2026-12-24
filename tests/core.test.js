@@ -345,6 +345,32 @@ test('offline play saves every file the game uses', () => {
   for (const dir of ['js', 'css', 'assets/cards', 'assets/bosses', 'assets/jokers']) for (const f of fs.readdirSync(path.join(root, dir))) assert.ok(files.includes(`${dir}/${f}`), `${dir}/${f}`);
 });
 
+test('the preview is exactly the score you get, and changes nothing', () => {
+  const ups = () => ({ grow: 5, retrigger: 2, xmult: 1.4, mult: 4, exp: 0.03, mentor: 1, held: 1.3 });
+  for (const b of BX.BOSSES) for (const j of [...BX.JOKERS.map(x => x.id), null]) for (const plays of [4, 1]) {
+    const S = run(j ? ['mirror', j, 'tips'] : [], b.id); S.plays = plays; S.money = 23; S.target = B.fromLog(500);
+    S.hand.forEach((id, i) => { if (i % 2) Object.assign(BX.card(S, id).up, ups()); });
+    const ids = S.hand.slice(0, 5), before = JSON.stringify(S), seen = BX.preview(S, ids);
+    assert.equal(JSON.stringify(S), before);
+    const real = BX.play(S, ids);
+    assert.deepEqual([seen.score, seen.chips, seen.mult, seen.exp], [real.score, real.chips, real.mult, real.exp], `${b.id} ${j}`);
+  }
+  assert.equal(BX.preview(run(), []), null);
+});
+test('Crystal Ball: in some shops, kept by rerolls, for one boss, dearer each time', () => {
+  const S = run(); let seen = 0;
+  const shop = () => { S.phase = 'won'; BX.enterShop(S); S.money = 1000; };
+  for (let i = 0; i < 600; i++) { shop(); if (S.crystal) seen++; }
+  assert.ok(seen > 150 && seen < 250, `${seen} of 600`);
+  const find = () => { do shop(); while (!S.crystal); };
+  find(); BX.reroll(S); assert.ok(S.crystal);
+  S.money = 9; assert.ok(!BX.buyCrystal(S));
+  S.money = 10; assert.ok(BX.buyCrystal(S)); assert.equal(S.money, 0);
+  S.money = 100; assert.ok(!BX.buyCrystal(S));
+  BX.nextBoss(S); assert.ok(S.crystalOn);
+  find(); assert.equal(BX.crystalCost(S), 12);
+  BX.nextBoss(S); assert.ok(!S.crystalOn);   // not bought this time
+});
 test('the version number is raised when the game differs from the published one', t => {
   const git = (...a) => require('node:child_process').execFileSync('git', a, { cwd: `${__dirname}/..`, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   const number = s => +s.match(/VERSION = (\d+)/)[1];

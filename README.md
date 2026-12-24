@@ -35,6 +35,7 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 - Gold cards replace the old Gilding badge, whose money grew with every Loop. Each pays at most once per boss, and takes your strongest unplayed card with it so that stalling hurts. Old $ badges pay once per hand.
 - Magnet only orders the draw pile at the start of a boss. Mentor levels the hand type after the hand has scored, so the preview stays right.
 - Each shop offers one random permanent upgrade, which rerolls don't change. All of them in every shop was too easy.
+- Crystal Ball turns up in about 1 in 3 shops and works for one boss. It shows the real score of the selected cards and what a new order changed, so you can learn what order does. There is no "best order" button on purpose. `BX.preview` gets the score by playing the hand on a copy of the run.
 - Numbers are never covered by effects, and every scoring step can be found in the score log.
 - Dragging cards changes only the current hand; newly drawn cards are sorted in again.
 - Dragging is done with pointer events (`js/drag.js`), not the browser's own drag and drop, which hardly works on phones. The others move aside while you drag, so the order you see is the order you get.
