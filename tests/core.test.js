@@ -251,8 +251,9 @@ test('permanent upgrades do what they say', () => {
   assert.equal(S.money, 1000 - 2 * cost - rise);
   for (const id of ['discard', 'play', 'slow', 'cards', 'jokers', 'reroll']) assert.ok(buyPerk(S, id), id);
   assert.equal(BX.rerollCost(S), before - 2);
-  BX.reroll(S);
-  assert.deepEqual(['joker', 'level', 'up'].map(t => S.shop.filter(o => o.t === t).length), [4, 3, 4]);
+  S.phase = 'won'; BX.enterShop(S);
+  const jokers = S.shop.filter(o => o.t === 'joker').length;
+  assert.deepEqual([jokers, S.shop.length - jokers], [3, 3]);
   S.next.n = 9; fight(S);
   assert.deepEqual([S.hand.length, S.discards, S.plays], [10, 4, 5]);
   assert.deepEqual(S.target, BX.target(8, 'thorn'));
@@ -264,14 +265,26 @@ test('an extra slot makes room for one more joker', () => {
   assert.equal(joker('bond'), false);
   assert.ok(buyPerk(S, 'slot')); assert.ok(joker('bond')); assert.equal(joker('mirror'), false);
 });
-test('Specialist: every shop and every reroll offers levels for the most played hand, without repeats', () => {
-  for (let seed = 1; seed < 60; seed++) {
+test('a shop has 2 jokers and 2 different other offers, and rerolls change only the jokers', () => {
+  const kinds = new Set();
+  for (let seed = 1; seed < 200; seed++) {
+    const S = BX.newRun(seed); S.phase = 'won'; BX.enterShop(S); S.money = 1000;
+    const jokers = () => S.shop.filter(o => o.t === 'joker'), rest = () => S.shop.filter(o => o.t !== 'joker');
+    assert.equal(jokers().length, 2); assert.equal(rest().length, 2);
+    assert.equal(new Set(rest().map(o => o.t + o.id)).size, 2);
+    kinds.add(rest().map(o => o.t).join());
+    rest()[0].sold = true;
+    const before = structuredClone(rest()), had = jokers();
+    assert.ok(BX.reroll(S)); assert.deepEqual(rest(), before); assert.equal(jokers().length, 2); assert.notEqual(jokers()[0], had[0]);
+  }
+  assert.deepEqual([...kinds].sort(), ['level,level', 'level,up', 'up,up']);
+});
+test('Specialist: every shop also offers levels for the most played hand, without repeats', () => {
+  for (let seed = 1; seed < 200; seed++) {
     const S = BX.newRun(seed);
-    S.hands.pair.played = 3; S.hands.fullHouse.played = 4; S.perks.favourite = 1; S.phase = 'won'; BX.enterShop(S); S.money = 100;
-    for (let i = 0; i < 4; i++, BX.reroll(S)) {
-      const ids = S.shop.filter(o => o.t === 'level').map(o => o.id);
-      assert.equal(ids[0], 'fullHouse'); assert.equal(new Set(ids).size, 3);
-    }
+    S.hands.pair.played = 3; S.hands.fullHouse.played = 4; S.perks.favourite = 1; S.phase = 'won'; BX.enterShop(S);
+    const rest = S.shop.filter(o => o.t !== 'joker');
+    assert.equal(rest.length, 3); assert.equal(rest[0].id, 'fullHouse'); assert.equal(new Set(rest.map(o => o.t + o.id)).size, 3);
   }
 });
 test('runs saved before permanent upgrades existed still work', () => {

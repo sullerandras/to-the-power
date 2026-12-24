@@ -34,6 +34,8 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 - Card upgrades stack without limit on the same card, and Duplicate copies all of them, for $5 plus half of what they cost. Going over the top with this is meant to be possible.
 - Gold cards replace the old Gilding badge, whose money grew with every Loop. Each pays at most once per boss, and takes your strongest unplayed card with it so that stalling hurts. Old $ badges pay once per hand.
 - Magnet only orders the draw pile at the start of a boss. Mentor levels the hand type after the hand has scored, so the preview stays right.
+- A shop has 2 jokers and 2 other offers, each a random hand level or card upgrade. Rerolls change only the jokers, so what a shop sells is limited and finding a Duplicate or Shredder is an event. In exchange the targets climb slowly enough that you can skip offers you don't like.
+- Duplicate is meant to be rare (about 1 shop in 16), because it is very strong.
 - Each shop offers one random permanent upgrade, which rerolls don't change. All of them in every shop was too easy.
 - Crystal Ball turns up in about 1 in 3 shops and works for one boss. It shows the real score of the selected cards and what a new order changed, so you can learn what order does. There is no "best order" button on purpose. `BX.preview` gets the score by playing the hand on a copy of the run.
 - Numbers are never covered by effects, and every scoring step can be found in the score log.
@@ -41,8 +43,7 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 - Dragging is done with pointer events (`js/drag.js`), not the browser's own drag and drop, which hardly works on phones. The others move aside while you drag, so the order you see is the order you get.
 
 ## Next steps
-Balance: see [IDEAS.md](IDEAS.md). Also proposed, from the first real playthrough (flush at level 13, boss 16 reached, felt too easy):
-- Targets that climb faster from around boss 5, tuned with a simulated player that sticks to flushes.
+Balance: see [IDEAS.md](IDEAS.md). Also proposed:
 - Check whether piling upgrades onto one card is too strong.
 
 Later: consumable cards, booster packs.

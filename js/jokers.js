@@ -69,7 +69,7 @@
     { id: 'shortcut', name: 'Shortcut', text: 'Straights and flushes need only 4 cards', mods: { four: true } },
     { id: 'everyone', name: 'Group Photo', text: 'Every played card scores', mods: { allScore: true } },
     { id: 'student', name: 'Star Student', text: '+2 mult for each level of the played hand type with the highest level', fx: [{ on: 'hand', do: { mult: x => 2 * x.lv } }] },
-    { id: 'coupon', name: 'Coupon Clipper', text: 'Shop rerolls cost $2 less', mods: { reroll: -2 } },
+    { id: 'coupon', name: 'Coupon Clipper', text: 'Joker rerolls cost $2 less', mods: { reroll: -2 } },
     { id: 'spring', name: 'Spring Cleaner', text: 'Gains +1 mult for every 2 cards you discard while you have it', v: 0, fx: [{ on: 'discard', do: { grow: x => x.count / 2 } }, { on: 'hand', do: { mult: 'v' } }] },
   ];
 

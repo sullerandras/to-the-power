@@ -167,46 +167,55 @@
     S.next = chooseBoss(S, S.boss.n + 1);
     BX.offerPerk(S);
     S.crystal = BX.rnd(S) < RULES.crystalChance ? { sold: false } : null;   // rerolls don't change it
-    stock(S);
+    S.shop = [...stockJokers(S), ...stockOffers(S)];
   };
   // Levels cost more for a hand that already has many. Several at once are a little cheaper.
   BX.levelCost = (S, id, levels) => levels * (RULES.levelCost + Math.floor(S.hands[id].lv / RULES.levelRise)) - (levels > 1 ? RULES.packDiscount : 0);
   BX.goldCost = (S, value) => RULES.goldPrice[value] + RULES.goldRise * (S.goldBought || 0);
   // The most played hand type; the higher level decides a tie.
   BX.favouriteHand = S => Object.keys(S.hands).reduce((a, b) => (S.hands[b].played - S.hands[a].played || S.hands[b].lv - S.hands[a].lv) > 0 ? b : a);
-  function stock(S) {
-    const owned = new Set(S.jokers.map(j => j.id)), shop = [];
-    for (let i = 0; i < 3 + BX.perkCount(S, 'jokers'); i++) {
+  function stockJokers(S) {
+    const owned = new Set(S.jokers.map(j => j.id)), out = [];
+    for (let i = 0; i < RULES.shopJokers + BX.perkCount(S, 'jokers'); i++) {
       const rarity = BX.pickWeighted(S, Object.keys(BX.RARITIES), r => BX.RARITIES[r].weight);
       const pool = BX.JOKERS.filter(j => j.rarity === rarity && !owned.has(j.id));
       if (!pool.length) continue;
       const j = BX.pick(S, pool);
       owned.add(j.id);
-      shop.push({ t: 'joker', id: j.id, cost: j.cost });
+      out.push({ t: 'joker', id: j.id, cost: j.cost });
     }
+    return out;
+  }
+  // Hand levels and card upgrades share the same few places. No hand type or upgrade comes up twice.
+  function stockOffers(S) {
+    const levels = [], ups = [];
+    const addLevel = id => {
+      const n = BX.rnd(S) < RULES.packChance ? RULES.packLevels : 1;
+      levels.push({ t: 'level', id, levels: n, cost: BX.levelCost(S, id, n) });
+    };
+    const addUp = () => {
+      const u = BX.pickWeighted(S, BX.UPGRADES.filter(x => !ups.some(o => o.id === x.id)), x => x.weight);
+      const gold = u.id === 'gold' && +BX.pick(S, Object.keys(RULES.goldPrice));
+      ups.push(gold ? { t: 'up', id: u.id, gold, cost: BX.goldCost(S, gold) } : { t: 'up', id: u.id, cost: u.cost });
+    };
+    if (BX.perkCount(S, 'favourite')) addLevel(BX.favouriteHand(S));   // on top of the others
     // Hands you actually play turn up more often, so a level 10 is a realistic goal.
     const types = Object.keys(BX.HANDS).filter(t => S.hands[t].played || !['flushFive', 'flushHouse', 'five'].includes(t));
-    for (let i = 0; i < 3; i++) {
-      const taken = shop.filter(o => o.t === 'level').map(o => o.id);
-      const id = i === 0 && BX.perkCount(S, 'favourite') ? BX.favouriteHand(S) : BX.pickWeighted(S, types.filter(t => !taken.includes(t)), t => 1 + Math.min(8, S.hands[t].played * 0.7));
-      const levels = BX.rnd(S) < RULES.packChance ? RULES.packLevels : 1;
-      shop.push({ t: 'level', id, levels, cost: BX.levelCost(S, id, levels) });
+    for (let i = 0; i < RULES.shopOffers; i++) {
+      if (BX.rnd(S) < 0.5) addLevel(BX.pickWeighted(S, types.filter(t => !levels.some(o => o.id === t)), t => 1 + Math.min(8, S.hands[t].played * 0.7)));
+      else addUp();
     }
-    for (let i = 0; i < 3 + BX.perkCount(S, 'cards'); i++) {
-      const taken = shop.filter(o => o.t === 'up').map(o => o.id);
-      const u = BX.pickWeighted(S, BX.UPGRADES.filter(x => !taken.includes(x.id)), x => x.weight);
-      const gold = u.id === 'gold' && +BX.pick(S, Object.keys(RULES.goldPrice));
-      shop.push(gold ? { t: 'up', id: u.id, gold, cost: BX.goldCost(S, gold) } : { t: 'up', id: u.id, cost: u.cost });
-    }
-    S.shop = shop;
+    for (let i = 0; i < BX.perkCount(S, 'cards'); i++) addUp();
+    return [...levels, ...ups];
   }
 
   BX.rerollCost = S => Math.max(0, RULES.reroll + S.rerolls - 2 * BX.perkCount(S, 'reroll') + (BX.mods(S).reroll || 0));
+  // Changes only the jokers.
   BX.reroll = S => {
     const cost = BX.rerollCost(S);
     if (S.phase !== 'shop' || (cost && S.money < cost)) return false;   // a free reroll works in debt too
     S.money -= cost; S.rerolls++;
-    stock(S);
+    S.shop = [...stockJokers(S), ...S.shop.filter(o => o.t !== 'joker')];
     return true;
   };
 

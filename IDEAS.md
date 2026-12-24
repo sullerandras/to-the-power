@@ -15,10 +15,11 @@ Gold cards felt fine in a real run (boss 13, $31): shredding most other cards gi
 
 Simulated with gold cards: no runaway runs (34% before), and the median run ends at about the same boss. But a gold card pays only about 1 boss in 4 early on, and 1 in 10 later, because it has to be in hand while you play. So it doesn't fix the tight early money. If it feels too weak when playing: higher payouts ($4-$6), or show it in the shop more often (`weight` in `js/content.js`).
 
+- **A small shop:** 2 jokers and 2 other offers (hand levels and card upgrades mixed) instead of 3 + 3 + 3, and rerolls change only the jokers. Targets climb more slowly to make up for it. `shopJokers`, `shopOffers` and `target` in `RULES`. Workshop stays at $10 for now, although +1 card upgrade is worth more in a small shop.
+
 ## Not built yet
 Prices and shop:
 - The reroll price never resets, it keeps going up through the whole run.
-- Rerolls change only the jokers, not hand levels and card upgrades, so each shop has a limited amount to buy (as in Balatro and Cardlike). Probably instead of the rising reroll price, not on top of it.
 - Loop, or all card upgrades, cost more with each one bought. +30% each time worked in simulations, doubling was too harsh.
 
 Five of a kind is always the best plan, which gets boring:

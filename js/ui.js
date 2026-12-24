@@ -190,7 +190,7 @@
       return `<div class="offer ${o.sold ? 'sold' : ''}">${pic}<div class="body"><h4>${name}</h4>${sub}<p>${text}</p>
         <button class="buy" data-act="buy" data-i="${i}" ${why ? 'disabled' : ''} title="${why || ''}">${o.sold ? 'Sold' : why === 'No free joker slot' ? 'Slots full' : why === 'Deck too small' ? why : `Buy ${o.id === 'copy' ? 'from ' : ''}$${o.cost}`}</button></div></div>`;
     };
-    const group = (t, title) => `${title ? `<h3 class="kind">${title}</h3>` : ''}<div class="offers ${S.shop.filter(o => o.t === t).length > 3 ? 'four' : ''}">${S.shop.map((o, i) => (o.t === t ? offer(o, i) : '')).join('')}</div>`;
+    const group = has => `<div class="offers ${S.shop.filter(has).length > 3 ? 'four' : ''}">${S.shop.map((o, i) => (has(o) ? offer(o, i) : '')).join('')}</div>`;
     const n = S.next, b = BX.BOSSES_BY_ID[n.id], cost = BX.rerollCost(S), bossCost = BX.bossRerollCost(S);
     const crystalHTML = () => {
       if (!S.crystal) return '';
@@ -210,7 +210,8 @@
       <div>Boss ${n.n}, target <b>${B.fmt(BX.targetFor(S, n))}</b></div><div class="twist">${b.text}</div></div>
       <button data-act="rerollBoss" ${S.money < bossCost ? 'disabled' : ''}>Change boss $${bossCost}</button><button class="primary" data-act="next">Fight</button></div>
       <div class="shop"><h3 class="kind">Permanent upgrade (each shop has a different one)${S.crystal ? ', and a one-time offer' : ''}</h3>${perkHTML()}
-      <div class="shopbar"><h3 class="kind">Jokers</h3><button data-act="reroll" ${cost && S.money < cost ? 'disabled' : ''}>Reroll shop $${cost}</button></div>${group('joker')}${group('level', `Hand levels (every ${BX.expEvery(S)}th level adds +${RULES.expStep} exp)`)}${group('up', 'Card upgrades (they stack on the same card)')}</div>`;
+      <div class="shopbar"><h3 class="kind">Jokers</h3><button data-act="reroll" ${cost && S.money < cost ? 'disabled' : ''}>Reroll jokers $${cost}</button></div>${group(o => o.t === 'joker')}
+      <h3 class="kind">Hand levels (every ${BX.expEvery(S)}th adds +${RULES.expStep} exp) and card upgrades (they stack on the same card)</h3>${group(o => o.t !== 'joker')}</div>`;
   }
 
   /* ---------- Right ---------- */

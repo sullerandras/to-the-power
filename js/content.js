@@ -100,10 +100,10 @@
     { id: 'discard', icon: '🗑+1', kind: 'mult', name: 'Second Thoughts', text: '+1 discard for each boss', cost: 10, rise: 6 },
     { id: 'play', icon: '▶+1', kind: 'chips', name: 'Overtime', text: '+1 play for each boss', cost: 14, rise: 10 },
     { id: 'slow', icon: '−1', kind: 'held', name: 'Head Start', text: 'Targets grow later: each boss has the target of the boss before it', cost: 12, rise: 8 },
-    { id: 'favourite', icon: '★', kind: 'exp', name: 'Specialist', text: 'Every shop and reroll offers levels for your most played hand', cost: 10, rise: 0, max: 1 },
+    { id: 'favourite', icon: '★', kind: 'exp', name: 'Specialist', text: 'Every shop also offers levels for your most played hand', cost: 10, rise: 0, max: 1 },
     { id: 'cards', icon: '+1', kind: 'note', name: 'Workshop', text: 'Every shop offers 1 more card upgrade', cost: 10, rise: 0, max: 1 },
     { id: 'jokers', icon: '+1', kind: 'note', name: 'Talent Scout', text: 'Every shop offers 1 more joker', cost: 10, rise: 0, max: 1 },
-    { id: 'reroll', icon: '−$2', kind: 'money', name: 'Regular Customer', text: 'Shop rerolls cost $2 less', cost: 10, rise: 0, max: 1 },
+    { id: 'reroll', icon: '−$2', kind: 'money', name: 'Regular Customer', text: 'Joker rerolls cost $2 less', cost: 10, rise: 0, max: 1 },
   ];
   BX.PERKS_BY_ID = Object.fromEntries(BX.PERKS.map(p => [p.id, p]));
 
