@@ -40,11 +40,9 @@
   BX.startBoss = S => {
     S.boss = S.next; S.next = null; S.phase = 'play';
     S.crystalOn = !!(S.crystal && S.crystal.sold); S.crystal = null;   // a Crystal Ball works for one boss
-    const m = BX.mods(S);
     S.target = BX.targetFor(S, S.boss);
     S.score = B.of(0);
-    S.plays = Math.max(1, RULES.plays + BX.perkCount(S, 'play') + (m.plays || 0));
-    S.discards = Math.max(0, RULES.discards + BX.perkCount(S, 'discard') + (m.discards || 0));
+    S.plays = BX.maxPlays(S); S.discards = BX.maxDiscards(S);
     S.playsUsed = 0; S.usedTypes = []; S.hand = [];
     // Cards are drawn from the end, so the ones with the most magnets go there.
     const magnets = c => c.up.magnet || 0;
@@ -58,6 +56,9 @@
   BX.perkCount = (S, id) => (S.perks && S.perks[id]) || 0;
   BX.handSize = S => Math.max(1, RULES.handSize + BX.perkCount(S, 'hand') + (BX.mods(S).handSize || 0));
   BX.jokerSlots = S => RULES.jokerSlots + BX.perkCount(S, 'slot') + (BX.mods(S).slots || 0);
+  // Plays and discards at the start of a boss. In the shop this leaves out what the next boss changes.
+  BX.maxPlays = S => Math.max(1, RULES.plays + BX.perkCount(S, 'play') + (BX.mods(S).plays || 0));
+  BX.maxDiscards = S => Math.max(0, RULES.discards + BX.perkCount(S, 'discard') + (BX.mods(S).discards || 0));
   BX.freeSlots = S => BX.jokerSlots(S) - S.jokers.length;
 
   function refill(S) {

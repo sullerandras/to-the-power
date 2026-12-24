@@ -51,7 +51,7 @@
     { id: 'breath', name: 'Last Breath', text: '+15 mult when no discards are left', fx: [{ on: 'hand', if: { noDiscards: true }, do: { mult: 15 } }] },
     { id: 'piggy', name: 'Piggy Bank', text: 'Earn $4 for each boss beaten', fx: [{ on: 'boss', do: { money: 4 } }] },
     { id: 'tips', name: 'Tip Jar', text: 'Each scoring face card has a 1 in 2 chance to give $1, once per hand', fx: [{ on: 'card', if: { rank: FACES, once: true, chance: 0.5 }, do: { money: 1 } }] },
-    { id: 'recycler', name: 'Recycler', text: '+1 discard for each boss', mods: { discards: 1 } },
+    { id: 'recycler', name: 'Recycler', text: '+1 discard', mods: { discards: 1 } },
     { id: 'crowd', name: 'Crowd Pleaser', text: '+3 mult for each joker you have', fx: [{ on: 'hand', do: { mult: x => 3 * x.S.jokers.length } }] },
   ];
 
@@ -60,7 +60,7 @@
     { id: 'smallfry', name: 'Small Fry', text: 'Retrigger each scoring 2, 3, 4 or 5', fx: [{ on: 'retrigger', if: { rank: [2, 3, 4, 5] }, do: { times: 1 } }] },
     { id: 'encore', name: 'Encore', text: 'Retrigger every scoring card on your last play', fx: [{ on: 'retrigger', if: { lastPlay: true }, do: { times: 1 } }] },
     { id: 'pockets', name: 'Deep Pockets', text: '+1 hand size', mods: { handSize: 1 } },
-    { id: 'workhorse', name: 'Workhorse', text: '+1 play for each boss', mods: { plays: 1 } },
+    { id: 'workhorse', name: 'Workhorse', text: '+1 play', mods: { plays: 1 } },
     { id: 'snowball', name: 'Snowball', text: 'Gains +1 mult for each hand you play while you have it', v: 0, fx: [{ on: 'play', do: { grow: 1 } }, { on: 'hand', do: { mult: 'v' } }] },
     { id: 'mason', name: 'Stonemason', text: 'Gains +2 chips for each card scored while you have it', v: 0, fx: [{ on: 'card', do: { grow: 2 } }, { on: 'hand', do: { chips: 'v' } }] },
     { id: 'shark', name: 'Loan Shark', text: '+2 mult for every $5 you have', fx: [{ on: 'hand', do: { mult: x => 2 * Math.max(0, Math.floor(x.S.money / 5)) } }] },

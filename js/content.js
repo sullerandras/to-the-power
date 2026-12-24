@@ -97,8 +97,8 @@
   BX.PERKS = [
     { id: 'hand', icon: '✋+1', kind: 'chips', name: 'Bigger Hand', text: '+1 hand size', cost: 12, rise: 6 },
     { id: 'slot', icon: '▢+1', kind: 'exp', name: 'Extra Slot', text: '+1 joker slot', cost: 15, rise: 10 },
-    { id: 'discard', icon: '🗑+1', kind: 'mult', name: 'Second Thoughts', text: '+1 discard for each boss', cost: 10, rise: 6 },
-    { id: 'play', icon: '▶+1', kind: 'chips', name: 'Overtime', text: '+1 play for each boss', cost: 14, rise: 10 },
+    { id: 'discard', icon: '🗑+1', kind: 'mult', name: 'Second Thoughts', text: '+1 discard', cost: 10, rise: 6 },
+    { id: 'play', icon: '▶+1', kind: 'chips', name: 'Overtime', text: '+1 play', cost: 14, rise: 10 },
     { id: 'slow', icon: '−1', kind: 'held', name: 'Head Start', text: 'Targets grow later: each boss has the target of the boss before it', cost: 12, rise: 8 },
     { id: 'favourite', icon: '★', kind: 'exp', name: 'Specialist', text: 'Every shop also offers levels for your most played hand', cost: 10, rise: 0, max: 1 },
     { id: 'cards', icon: '+1', kind: 'note', name: 'Workshop', text: 'Every shop offers 1 more card upgrade', cost: 10, rise: 0, max: 1 },

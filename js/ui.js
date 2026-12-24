@@ -208,9 +208,9 @@
     };
     const perkHTML = () => {
       const { id, sold } = S.special, p = BX.PERKS_BY_ID[id], price = BX.perkCost(S, id);
-      const now = { hand: BX.handSize(S), slot: BX.jokerSlots(S) }[id];
+      const now = { hand: BX.handSize(S), slot: BX.jokerSlots(S), discard: BX.maxDiscards(S), play: BX.maxPlays(S) }[id];
       const have = BX.PERKS.filter(q => BX.perkCount(S, q.id)).map(q => `<span title="${q.text}">${q.name}${BX.perkCount(S, q.id) > 1 ? ` ×${BX.perkCount(S, q.id)}` : ''}</span>`);
-      return `<div class="offers perks"><div class="offer perk ${sold ? 'sold' : ''}"><div class="icon ${p.kind}">${p.icon}</div><div class="body"><h4>${p.name}</h4><p>${p.text}${now ? ` (now ${now})` : ''}</p>
+      return `<div class="offers perks"><div class="offer perk ${sold ? 'sold' : ''}"><div class="icon ${p.kind}">${p.icon}</div><div class="body"><h4>${p.name}</h4><p>${p.text}${now !== undefined ? ` (now ${now})` : ''}</p>
         <button class="buy" data-act="perk" ${sold || S.money < price ? `disabled title="${sold ? 'Sold' : 'Not enough money'}"` : ''}>${sold ? 'Sold' : `Buy $${price}`}</button></div></div>
         ${crystalHTML()}${have.length ? `<p class="have"><b>You have</b> ${have.join(', ')}</p>` : ''}</div>`;
     };

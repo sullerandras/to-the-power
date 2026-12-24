@@ -254,6 +254,7 @@ test('permanent upgrades do what they say', () => {
   S.phase = 'won'; BX.enterShop(S);
   const jokers = S.shop.filter(o => o.t === 'joker').length;
   assert.deepEqual([jokers, S.shop.length - jokers], [3, 3]);
+  assert.deepEqual([BX.maxDiscards(S), BX.maxPlays(S)], [4, 5]);   // shown in the shop
   S.next.n = 9; fight(S);
   assert.deepEqual([S.hand.length, S.discards, S.plays], [10, 4, 5]);
   assert.deepEqual(S.target, BX.target(8, 'thorn'));
