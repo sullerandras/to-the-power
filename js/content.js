@@ -26,15 +26,15 @@
   /* Bosses. from: earliest boss number it can appear at.
      debuff {suit|ranks}, mods (as jokers), halve, exp, muteFirst, noRepeat, needFive, toll, drop, target (multiplier) */
   BX.BOSSES = [
-    { id: 'thorn', name: 'The Thorn', text: '♥ cards are disabled when scored', debuff: { suit: 1 } },
-    { id: 'rust', name: 'The Rust', text: '♦ cards are disabled when scored', debuff: { suit: 3 } },
-    { id: 'frost', name: 'The Frost', text: '♣ cards are disabled when scored', debuff: { suit: 2 } },
-    { id: 'eclipse', name: 'The Eclipse', text: '♠ cards are disabled when scored', debuff: { suit: 0 } },
+    { id: 'thorn', name: 'The Thorn', text: '♥ cards are disabled', debuff: { suit: 1 } },
+    { id: 'rust', name: 'The Rust', text: '♦ cards are disabled', debuff: { suit: 3 } },
+    { id: 'frost', name: 'The Frost', text: '♣ cards are disabled', debuff: { suit: 2 } },
+    { id: 'eclipse', name: 'The Eclipse', text: '♠ cards are disabled', debuff: { suit: 0 } },
     { id: 'toll', name: 'The Tollkeeper', text: 'Lose $1 for each card played, even below $0', toll: 1 },
     { id: 'thief', name: 'The Pickpocket', text: 'Discards 2 random cards from your hand after each play', drop: 2 },
     { id: 'wall', name: 'The Wall', text: 'Target is 1.6 times higher', target: 1.6 },
-    { id: 'mask', name: 'The Mask', text: 'Face cards are disabled when scored', debuff: { ranks: [11, 12, 13] }, from: 2 },
-    { id: 'giant', name: 'The Giant', text: '2, 3, 4 and 5 are disabled when scored', debuff: { ranks: [2, 3, 4, 5] }, from: 2 },
+    { id: 'mask', name: 'The Mask', text: 'Face cards are disabled', debuff: { ranks: [11, 12, 13] }, from: 2 },
+    { id: 'giant', name: 'The Giant', text: '2, 3, 4 and 5 are disabled', debuff: { ranks: [2, 3, 4, 5] }, from: 2 },
     { id: 'vise', name: 'The Vise', text: '−1 hand size', mods: { handSize: -1 }, from: 3 },
     { id: 'desert', name: 'The Desert', text: 'No discards', mods: { discards: -99 }, from: 3 },
     { id: 'clock', name: 'The Clock', text: '−1 play', mods: { plays: -1 }, from: 3 },
