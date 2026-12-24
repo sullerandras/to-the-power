@@ -10,6 +10,8 @@ On a phone, use Menu > Full screen, or open it from its web address and choose "
 
 From an https address it also works offline after the first visit (`sw.js` saves the whole game). A new version is fetched in the background, so it shows up the second time you open the game. The same goes for `localhost`: reload twice to see a change.
 
+Swipe (or drag the mouse) sideways across the cards to select several at once; start on a selected card to deselect. Drag a card upward to move it.
+
 Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 
 ## Changing the game
@@ -41,6 +43,7 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 - Numbers are never covered by effects, and every scoring step can be found in the score log.
 - Dragging cards changes only the current hand; newly drawn cards are sorted in again.
 - Dragging is done with pointer events (`js/drag.js`), not the browser's own drag and drop, which hardly works on phones. The others move aside while you drag, so the order you see is the order you get.
+- In the hand, sideways selects and upward picks a card up, because selecting 4-5 cards to discard is far more common than reordering. Jokers can't be selected, so they can be dragged in any direction.
 
 ## Next steps
 Balance: see [IDEAS.md](IDEAS.md). Also proposed:

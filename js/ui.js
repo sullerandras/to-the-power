@@ -23,7 +23,7 @@
   const cardHTML = (c, { cls = '', act = '', drag = false, pop = false, price = 0 } = {}) => {
     const badges = BX.badges(c), off = BX.isDebuffed(S, c);
     const title = [BX.cardName(c), ...badges.map(b => b.long), off ? 'Disabled by this boss' : ''].filter(Boolean).join('\n');
-    return `<div class="card ${cls} ${off ? 'off' : ''}" data-id="${c.id}" title="${title}" ${act ? `data-act="${act}" role="button" tabindex="0" aria-pressed="${cls.includes('sel')}" aria-label="${title}"` : ''} ${drag ? 'data-list="hand"' : ''}>
+    return `<div class="card ${cls} ${off ? 'off' : ''}" data-id="${c.id}" title="${title}" ${act ? `data-act="${act}" role="button" tabindex="0" aria-pressed="${cls.includes('sel')}" aria-label="${title}"` : ''} ${drag ? 'data-list="hand" data-swipe' : ''}>
       ${pop ? '<div class="pop"></div>' : ''}<img src="assets/cards/${c.gold ? `gold${c.gold}` : 'shcd'[c.s] + c.r}.svg" alt="${BX.cardName(c)}" draggable="false">
       <div class="badges">${badges.map(b => `<span class="${b.kind}">${b.short}</span>`).join('')}</div>${price ? `<div class="price">$${price}</div>` : ''}</div>`;
   };
@@ -140,7 +140,8 @@
     const { pay, lose } = goldNow();
     return pay.length ? `<div><span>Gold cards${lose.length ? ` <span class="dim">then lose ${lose.map(BX.cardName).join(' ')}, unless this hand wins</span>` : ''}</span><b class="money">+$${pay.reduce((n, c) => n + c.gold, 0)}</b></div>` : '';
   };
-  function drawCenter() {
+  // keepCards: during a swipe the card elements must stay, or the browser loses track of the finger.
+  function drawCenter(keepCards) {
     $('center').style.setProperty('--n', Math.max(RULES.handSize, S.hand.length));   // phones size and arrange the cards by these
     $('center').style.setProperty('--cols', Math.ceil(Math.max(RULES.handSize, S.hand.length) / 2));
     if (!V.anim && S.phase === 'won') return drawWon();
@@ -148,13 +149,20 @@
     if (!V.anim && S.phase === 'shop') return drawShop();
     const problem = BX.playProblem(S, [...V.sel]), a = V.anim;
     const hand = a ? a.held : BX.cards(S, S.hand), lose = a || problem ? [] : goldNow().lose;
-    $('center').innerHTML = `${formulaHTML()}
-      <div id="table" class="row">${a ? a.played.map(c => cardHTML(c, { pop: true })).join('') : V.sel.size && !problem ? typesHTML() : `<span class="hint">${V.sel.size ? problem : 'Select up to 5 cards to play or discard. Drag cards to change their scoring order.'}</span>`}</div>
+    const html = `${formulaHTML()}
+      <div id="table" class="row">${a ? a.played.map(c => cardHTML(c, { pop: true })).join('') : V.sel.size && !problem ? typesHTML() : `<span class="hint">${V.sel.size ? problem : 'Select up to 5 cards to play or discard: click them, or swipe across them. Drag a card upward to move it.'}</span>`}</div>
       <div id="hand" class="row">${hand.map(c => cardHTML(c, a ? { pop: true } : { cls: V.sel.has(c.id) ? 'sel' : lose.includes(c) ? 'lose' : '', act: 'card', drag: true, pop: true })).join('')}</div>
       <div class="actions">${a ? '<button class="primary" data-act="skip">Skip to result</button>' : `
         <button class="primary" data-act="play" ${problem ? 'disabled' : ''}>Play hand</button>
         <button class="second" data-act="discard" ${!S.discards || !V.sel.size ? 'disabled' : ''}>Discard</button><span class="gap"></span>
         <span class="dim">Sort by</span><button data-act="sort" data-by="rank" aria-pressed="${S.sort === 'rank'}">Rank</button><button data-act="sort" data-by="suit" aria-pressed="${S.sort === 'suit'}">Suit</button>`}</div>`;
+    if (!keepCards) { $('center').innerHTML = html; return; }
+    const next = document.createElement('div'), old = [...$('center').children];
+    next.innerHTML = html;
+    [...next.children].forEach((e, i) => {
+      if (e.id !== 'hand') return old[i].replaceWith(e);
+      [...e.children].forEach((c, k) => { const card = old[i].children[k]; card.className = c.className; card.setAttribute('aria-pressed', c.getAttribute('aria-pressed')); });
+    });
   }
   const lastHand = () => { const h = S.log[S.log.length - 1].hands; return h[h.length - 1]; };
   function drawWon() {
@@ -446,8 +454,18 @@
     save(); draw();
   });
 
+  // A swipe does to every card what it does to the first one: select it, or deselect it.
+  let adding = true, full = false;
   BX.sortable({
     allowed: () => !V.anim,
+    swipe(key, first) {
+      const id = +key;
+      if (first) { adding = !V.sel.has(id); full = false; }
+      if (V.sel.has(id) === adding) return;
+      if (adding && V.sel.size >= RULES.maxSelect) { if (!full) sound('no'); full = true; return; }
+      ACTIONS.card({ id });
+      drawCenter(true);
+    },
     move(list, from, to) { reorder(list, from, to); V.confirm = null; sound('select'); save(); draw(); },
   });
   // A joker without a picture yet still shows up.
