@@ -180,6 +180,7 @@ details details { margin-left: 8px; border-color: #2c434f; }
 .picker .actions { justify-content: flex-end; }
 .decks { margin-top: 12px; } .decks .grid { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
 .decks .offer { flex-direction: row; background: #16242d; } .decks .offer .icon { width: 64px; height: 64px; }
+.reset { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; } .reset button { flex: none; }
 .decks .locked .icon, .decks .locked h4, .decks .locked p { opacity: .55; }
 .unlocked { background: #3d3517; border: 1px solid var(--exp); border-radius: 8px; padding: 10px 12px; }
 @media (max-width: 1600px) { .four .offer { flex-direction: column; } }

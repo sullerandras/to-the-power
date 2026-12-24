@@ -259,7 +259,8 @@
           return `<div class="offer ${open ? '' : 'locked'}"><div class="icon ${d.kind}">${open ? d.icon : '🔒'}</div><div class="body"><h4>${d.name}</h4><p>${d.text}</p>
             <span class="dim">${open ? (best ? `Best: ${best} boss${best > 1 ? 'es' : ''} beaten${best >= RULES.unlockAt ? ' ✓' : ''}` : 'Not played yet') : `Beat ${RULES.unlockAt} bosses with the ${BX.DECKS[i - 1].name}`}</span>
             <button class="buy" data-act="new" data-id="${d.id}" ${open ? '' : 'disabled'}>${open ? 'Play' : 'Locked'}</button></div></div>`;
-        }).join('')}</div></div></div></div>`;
+        }).join('')}</div></div>
+        <div class="reset"><span class="${V.confirm === 'reset' ? 'mult' : 'dim'}">${V.confirm === 'reset' ? "This can't be undone. " : ''}Clears your records and unlocked decks, and ends the current run.</span><button data-act="reset">${V.confirm === 'reset' ? 'Really reset?' : 'Reset progress'}</button></div></div></div>`;
       $('modal').querySelector('.all').scrollTop = top;
       return;
     }
@@ -374,6 +375,8 @@
     right(d) { const i = jokerAt(d.uid); reorder('jokers', i, i + 1); },
     sell(d) { if (V.confirm === d.uid) { BX.sell(S, d.uid); sound('sell'); V.confirm = V.joker = null; } else V.confirm = d.uid; },
     decks() { menu(false); V.decks = true; }, closeDecks() { V.decks = false; },
+    // The run has to end too: its next win would bring the old record back.
+    reset() { if (V.confirm !== 'reset') { V.confirm = 'reset'; return; } V.confirm = null; Object.assign(prefs, { best: 0, bestHand: null, decks: {} }); newRun(); sound('boss'); },
     new(d) { if (BX.deckUnlocked(prefs.decks, d.id)) { newRun(d.id); sound('boss'); } },
     shop() { BX.enterShop(S); V.last = null; },
     reroll() { if (BX.reroll(S)) sound('shuffle'); },
@@ -403,7 +406,7 @@
     if (!t || t.disabled || (t.matches('.veil') && e.target !== t)) return;   // only the backdrop itself closes
     const name = t.dataset.act;
     if (V.anim && !['skip', 'menu', 'full'].includes(name)) return;
-    if (name !== 'sell') V.confirm = null;
+    if (!['sell', 'reset'].includes(name)) V.confirm = null;
     const before = sound.count, done = ACTIONS[name](t.dataset);
     if (sound.count === before && name !== 'skip') sound('click');   // anything without a sound of its own
     if (done === false || name === 'play') return;
