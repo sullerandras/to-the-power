@@ -30,11 +30,11 @@ const RANK = { common: 1, uncommon: 2, rare: 4, legendary: 9 };
 function shop(S) {
   for (let r = 0; r < 4; r++) {
     const fav = Object.keys(S.hands).sort((a, b) => S.hands[b].played - S.hands[a].played).slice(0, 2).flatMap(t => [t, ...BX.HANDS[t].inside]).filter(t => !FLUSH || t === 'flush');
-    const order = S.shop.map((o, i) => ({ o, i })).sort((a, b) => (b.o.t === 'joker') - (a.o.t === 'joker') || b.o.cost - a.o.cost);
+    const order = S.shop.map((o, i) => ({ o, i })).sort((a, b) => (b.o.t === 'joker') - (a.o.t === 'joker') || BX.offerCost(S, b.o) - BX.offerCost(S, a.o));
     for (const { o, i } of order) {
-      if (S.money < o.cost) continue;
+      if (S.money < BX.offerCost(S, o)) continue;
       if (o.t === 'joker') {
-        if (BX.freeSlots(S) <= 0) {
+        if (BX.freeSlots(S) <= 0 && !BX.ownedJoker(S, o.id)) {
           const worst = S.jokers.filter(j => !j.fixed).sort((a, b) => RANK[BX.joker(a.id).rarity] - RANK[BX.joker(b.id).rarity])[0];
           if (worst && RANK[BX.joker(worst.id).rarity] < RANK[BX.joker(o.id).rarity]) BX.sell(S, worst.uid);
         }
@@ -67,7 +67,7 @@ function simulate(i) {
     else { shop(S); BX.nextBoss(S); }
   }
   return {
-    'bosses beaten': S.boss.n - 1, 'top hand level': Math.max(...Object.values(S.hands).map(h => h.lv)), 'top exp': maxExp,
+    'bosses beaten': S.boss.n - 1, 'top hand level': Math.max(...Object.values(S.hands).map(h => h.lv)), 'top exp': maxExp, 'top joker copies': Math.max(0, ...S.jokers.map(BX.copies)),
     'best hand, log10': Math.max(...S.log.flatMap(l => l.hands.map(h => B.log(h.score)))),
   };
 }

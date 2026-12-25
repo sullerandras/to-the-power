@@ -13,6 +13,9 @@
      do:  chips, mult, xmult, exp, money, grow (adds to the joker's own stored value v)
           Each can be a number, 'v' (the stored value) or a function of x.
    v:     starting stored value. Once owned, the current one is added to the text as "(now +…)".
+   Copies: a joker with n copies counts n times. Added numbers are multiplied by n, xmult is applied n times,
+          and v grows as with one copy but counts n times. Jokers whose mods are only on or off (true) are sold once.
+   now:   S => what it adds at the moment, for jokers that depend on the run; shown the same way.
    shopText: wording before it is bought, if different (use it when v starts above 0).
    mods:  passive rules: handSize, plays, discards, reroll, four, allScore, interestMax      */
 (function (BX) {
@@ -32,6 +35,11 @@
     id, name, text: `Each scoring ${BX.SUITS[suit]} gives +3 mult`, fx: [{ on: 'card', if: { suit }, do: { mult: 3 } }],
   });
 
+  // What these jokers add at the moment, per copy; used for scoring and for the text.
+  const crowd = S => 3 * S.jokers.reduce((n, j) => n + BX.copies(j), 0);
+  const hoard = S => 30 * (S.phase === 'play' ? S.discards : BX.maxDiscards(S));
+  const loan = S => 2 * Math.max(0, Math.floor(S.money / 5));
+
   const common = [
     { id: 'clown', name: 'Class Clown', text: '+5 mult', fx: [{ on: 'hand', do: { mult: 5 } }] },
     { id: 'pebble', name: 'Pet Rock', text: '+45 chips', fx: [{ on: 'hand', do: { chips: 45 } }] },
@@ -47,12 +55,12 @@
     { id: 'level', name: 'Level-Headed', text: 'Each scoring 2, 4, 6, 8 or 10 gives +4 mult', fx: [{ on: 'card', if: { rank: [2, 4, 6, 8, 10] }, do: { mult: 4 } }] },
     { id: 'oddball', name: 'Oddball', text: 'Each scoring A, 3, 5, 7 or 9 gives +30 chips', fx: [{ on: 'card', if: { rank: [14, 3, 5, 7, 9] }, do: { chips: 30 } }] },
     { id: 'minimalist', name: 'Minimalist', text: '+18 mult if you play 3 cards or fewer', fx: [{ on: 'hand', if: { maxCards: 3 }, do: { mult: 18 } }] },
-    { id: 'hoarder', name: 'Hoarder', text: '+30 chips for each discard left', fx: [{ on: 'hand', do: { chips: x => 30 * x.S.discards } }] },
+    { id: 'hoarder', name: 'Hoarder', text: '+30 chips for each discard left', now: hoard, fx: [{ on: 'hand', do: { chips: x => hoard(x.S) } }] },
     { id: 'breath', name: 'Last Breath', text: '+15 mult when no discards are left', fx: [{ on: 'hand', if: { noDiscards: true }, do: { mult: 15 } }] },
     { id: 'piggy', name: 'Piggy Bank', text: 'Earn $4 for each boss beaten', fx: [{ on: 'boss', do: { money: 4 } }] },
     { id: 'tips', name: 'Tip Jar', text: 'Each scoring face card has a 1 in 2 chance to give $1, once per hand', fx: [{ on: 'card', if: { rank: FACES, once: true, chance: 0.5 }, do: { money: 1 } }] },
     { id: 'recycler', name: 'Recycler', text: '+1 discard', mods: { discards: 1 } },
-    { id: 'crowd', name: 'Crowd Pleaser', text: '+3 mult for each joker you have', fx: [{ on: 'hand', do: { mult: x => 3 * x.S.jokers.length } }] },
+    { id: 'crowd', name: 'Crowd Pleaser', text: '+3 mult for each joker you have, copies included', now: crowd, fx: [{ on: 'hand', do: { mult: x => crowd(x.S) } }] },
   ];
 
   const uncommon = [
@@ -63,7 +71,7 @@
     { id: 'workhorse', name: 'Workhorse', text: '+1 play', mods: { plays: 1 } },
     { id: 'snowball', name: 'Snowball', text: 'Gains +1 mult for each hand you play while you have it', v: 0, fx: [{ on: 'play', do: { grow: 1 } }, { on: 'hand', do: { mult: 'v' } }] },
     { id: 'mason', name: 'Stonemason', text: 'Gains +2 chips for each card scored while you have it', v: 0, fx: [{ on: 'card', do: { grow: 2 } }, { on: 'hand', do: { chips: 'v' } }] },
-    { id: 'shark', name: 'Loan Shark', text: '+2 mult for every $5 you have', fx: [{ on: 'hand', do: { mult: x => 2 * Math.max(0, Math.floor(x.S.money / 5)) } }] },
+    { id: 'shark', name: 'Loan Shark', text: '+2 mult for every $5 you have', now: loan, fx: [{ on: 'hand', do: { mult: x => loan(x.S) } }] },
     { id: 'blacktie', name: 'Black Tie', text: '×2 mult if every played card is ♠ or ♣', fx: [{ on: 'hand', if: { allSuits: [SPADE, CLUB] }, do: { xmult: 2 } }] },
     { id: 'redcarpet', name: 'Red Carpet', text: '×2 mult if every played card is ♥ or ♦', fx: [{ on: 'hand', if: { allSuits: [HEART, DIAMOND] }, do: { xmult: 2 } }] },
     { id: 'shortcut', name: 'Shortcut', text: 'Straights and flushes need only 4 cards', mods: { four: true } },
@@ -96,8 +104,12 @@
   ];
 
   BX.JOKERS = Object.entries({ common, uncommon, rare, legendary })
-    .flatMap(([rarity, list]) => list.map(j => ({ ...j, rarity, cost: j.cost || BX.RARITIES[rarity].cost })));
+    .flatMap(([rarity, list]) => list.map(j => ({ ...j, rarity, single: Object.values(j.mods || {}).includes(true), cost: j.cost || BX.RARITIES[rarity].cost })));
   BX.JOKERS_BY_ID = Object.fromEntries(BX.JOKERS.map(j => [j.id, j]));
-  // Pass the stored value for an owned joker; leave it out in the shop.
-  BX.jokerText = (def, v) => (v === undefined ? def.shopText || def.text : def.text + (def.v === undefined ? '' : ` (now +${BX.num(v)})`));
+  // Pass the stored value (and copies, and the run) for an owned joker; leave them out in the shop.
+  BX.jokerText = (def, v, n = 1, S) => {
+    if (v === undefined) return def.shopText || def.text;
+    const now = def.now && S ? def.now(S) : def.v === undefined ? null : v;
+    return (n > 1 ? `Counts ${n} times: ` : '') + def.text + (now === null ? '' : ` (now +${BX.num(now * n)}${n > 1 ? ' in total' : ''})`);
+  };
 })(globalThis.BX = globalThis.BX || {});

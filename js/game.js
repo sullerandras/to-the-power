@@ -176,15 +176,17 @@
   BX.goldCost = (S, value) => RULES.goldPrice[value] + RULES.goldRise * (S.goldBought || 0);
   // The most played hand type; the higher level decides a tie.
   BX.favouriteHand = S => Object.keys(S.hands).reduce((a, b) => (S.hands[b].played - S.hands[a].played || S.hands[b].lv - S.hands[a].lv) > 0 ? b : a);
+  const ownedJoker = BX.ownedJoker = (S, id) => S.jokers.find(j => j.id === id);
+  // The second copy of a joker costs twice as much as the first, the third three times...
+  BX.jokerCost = (S, id) => { const have = ownedJoker(S, id); return BX.joker(id).cost * (have ? BX.copies(have) + 1 : 1); };
+  // Jokers you have can come again: buying one adds a copy to it.
   function stockJokers(S) {
-    const owned = new Set(S.jokers.map(j => j.id)), out = [];
+    const out = [], weight = j => (ownedJoker(S, j.id) ? RULES.ownedWeight : 1);
     for (let i = 0; i < RULES.shopJokers + BX.perkCount(S, 'jokers'); i++) {
       const rarity = BX.pickWeighted(S, Object.keys(BX.RARITIES), r => BX.RARITIES[r].weight);
-      const pool = BX.JOKERS.filter(j => j.rarity === rarity && !owned.has(j.id));
+      const pool = BX.JOKERS.filter(j => j.rarity === rarity && !out.some(o => o.id === j.id) && !(j.single && ownedJoker(S, j.id)));
       if (!pool.length) continue;
-      const j = BX.pick(S, pool);
-      owned.add(j.id);
-      out.push({ t: 'joker', id: j.id, cost: j.cost });
+      out.push({ t: 'joker', id: BX.pickWeighted(S, pool, weight).id });
     }
     return out;
   }
@@ -231,13 +233,13 @@
     return true;
   };
 
-  // The price of an offer. Duplicate depends on the chosen card; without one this is the lowest price.
-  BX.offerCost = (S, o, cardIds = []) => o.cost + (o.id === 'copy' ? BX.cards(S, cardIds).reduce((n, c) => n + Math.round(RULES.copyShare * BX.upgradeValue(c)), 0) : 0);
+  // The price of an offer. A joker's depends on the copies you have. Duplicate's depends on the chosen card; without one this is the lowest price.
+  BX.offerCost = (S, o, cardIds = []) => o.t === 'joker' ? BX.jokerCost(S, o.id) : o.cost + (o.id === 'copy' ? BX.cards(S, cardIds).reduce((n, c) => n + Math.round(RULES.copyShare * BX.upgradeValue(c)), 0) : 0);
   BX.buyProblem = (S, i, cardIds = []) => {
     const o = S.shop[i];
     if (!o || o.sold) return 'Sold';
     if (S.money < BX.offerCost(S, o, cardIds)) return 'Not enough money';
-    if (o.t === 'joker' && BX.freeSlots(S) <= 0) return 'No free joker slot';
+    if (o.t === 'joker' && !ownedJoker(S, o.id) && BX.freeSlots(S) <= 0) return 'No free joker slot';
     if (o.id === 'remove' && S.deck.filter(c => !c.gold).length < RULES.minDeck + BX.UPGRADES_BY_ID.remove.pick) return 'Deck too small';
     return null;
   };
@@ -254,8 +256,9 @@
     } else if (o.t === 'level') {
       S.hands[o.id].lv += o.levels;
     } else {
-      const def = BX.joker(o.id);
-      S.jokers.push({ uid: 'j' + S.nextId++, id: o.id, v: def.v || 0 });
+      const have = ownedJoker(S, o.id);
+      if (have) have.n = BX.copies(have) + 1;
+      else S.jokers.push({ uid: 'j' + S.nextId++, id: o.id, v: BX.joker(o.id).v || 0 });
     }
     S.money -= cost; o.sold = true;
     return true;
@@ -284,7 +287,8 @@
     return true;
   };
 
-  BX.sellPrice = inst => Math.floor(BX.joker(inst.id).cost / 2);
+  // Half of what all its copies cost.
+  BX.sellPrice = inst => { const n = BX.copies(inst); return Math.floor(BX.joker(inst.id).cost * n * (n + 1) / 4); };
   BX.sell = (S, uid) => {
     const inst = S.jokers.find(j => j.uid === uid);
     if (!inst || inst.fixed || S.phase === 'over') return;

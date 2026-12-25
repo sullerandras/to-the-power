@@ -407,3 +407,37 @@ test('the version number is raised when the game differs from the published one'
   try { published = number(git('show', 'origin/master:js/version.js')); } catch { return t.skip('no published version to compare with'); }
   if (git('diff', '--name-only', 'origin/master', '--', 'js', 'css', 'assets', 'index.html', 'sw.js', 'manifest.webmanifest')) assert.ok(number(require('node:fs').readFileSync(`${__dirname}/../js/version.js`, 'utf8')) > published);
 });
+test('copies of a joker: rising price, no extra slot, half of the total back', () => {
+  const S = shopWith(1000, ['clown', 'pebble', 'twins', 'ladder', 'intern']), at = S.jokers[4];
+  const buy = id => { S.shop[0] = { t: 'joker', id }; const before = S.money; return BX.buy(S, 0) && before - S.money; };
+  assert.equal(buy('bond'), false);
+  assert.deepEqual([buy('intern'), buy('intern'), at.n, S.jokers.length], [20, 30, 3, 5]);
+  assert.equal(BX.sellPrice(at), 30); assert.equal(BX.sellPrice(S.jokers[0]), 2);
+});
+test('a joker with copies counts that many times', () => {
+  const copies = (jokers, ...n) => { const S = run(jokers); S.jokers.forEach((j, i) => { j.n = n[i]; }); return S; };
+  const get = (S, k, cards = cs('9s 9h')) => BX.scoreHand(S, cards, [])[k];
+  assert.equal(get(copies(['intern'], 3), 'exp'), '1.3');
+  assert.equal(get(copies(['clown'], 3), 'mult'), '17');          // 2 + 3 × 5
+  assert.equal(get(copies(['bond'], 3), 'mult'), '16');           // 2 × 2 × 2 × 2
+  assert.equal(get(copies(['echo'], 2), 'chips'), '64');          // 10 + 5 × 9 + 9
+  assert.equal(get(copies(['mirror', 'intern'], 2, 3), 'exp'), '1.9');
+  assert.equal(get(copies(['crowd', 'recycler'], 1, 2), 'mult'), '11');
+  assert.equal(BX.maxDiscards(copies(['recycler'], 2)), 5);
+  const S = copies(['slowburn'], 2), [j] = S.jokers;
+  assert.equal(get(S, 'exp'), '1.08'); BX.fire(S, 'boss'); assert.equal(j.v, 0.06); assert.equal(get(S, 'exp'), '1.12');
+  const T = copies(['piggy'], 3); T.money = 0; BX.fire(T, 'boss'); assert.equal(T.money, 12);
+});
+test('jokers you have come up again more often, except those that are only on or off', () => {
+  const count = { clown: 0, pebble: 0, shortcut: 0 }, S = shopWith(1e9, ['clown', 'shortcut']);
+  for (let i = 0; i < 4000; i++) { S.rerolls = 0; BX.reroll(S); const ids = S.shop.filter(o => o.t === 'joker').map(o => o.id); assert.notEqual(ids[0], ids[1]); ids.forEach(id => { if (id in count) count[id]++; }); }
+  assert.equal(count.shortcut, 0); assert.ok(count.clown > 2.5 * count.pebble, JSON.stringify(count));
+});
+test('jokers that depend on the run say what they add now, and add exactly that', () => {
+  for (const [id, k, base] of [['crowd', 'mult', 2], ['shark', 'mult', 2], ['hoarder', 'chips', 28]]) {
+    const S = run([id, 'recycler']), [j] = S.jokers; S.money = 23; j.n = 2;
+    const now = +BX.jokerText(BX.joker(id), j.v, 2, S).match(/now \+(\d+) in total/)[1];
+    assert.ok(now > 0); assert.equal(+BX.scoreHand(S, cs('9s 9h'), [])[k], base + now, id);
+    assert.doesNotMatch(BX.jokerText(BX.joker(id)), /now/);
+  }
+});

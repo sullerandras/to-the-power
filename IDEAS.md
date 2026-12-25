@@ -26,6 +26,7 @@ Five of a kind is always the best plan, which gets boring:
 - A boss (from around boss 10) where only the first card of each rank scores.
 
 Jokers feel weak next to card upgrades later on:
+- Being tried since version 7: buying a joker again makes it count one more time, with steeper targets. In a version 6 run that beat 44 bosses, the final hand without any jokers would still have beaten boss 40.
 - Make them scale better. Removing them is not the plan: simulated runs without jokers ended at boss 7 instead of 12.
 
 A fixed end (e.g. 15 bosses, highest profit wins): the least liked option. Maybe a separate mode.

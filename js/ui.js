@@ -69,8 +69,9 @@
   /* ---------- Jokers ---------- */
   const jokerInfo = j => {
     const d = BX.joker(j.id), copying = d.copyRight ? BX.activeJokers(S).find(a => a.inst.uid === j.uid) : null;
-    return BX.jokerText(d, j.v) + (d.copyRight ? ` (${copying && copying.def.fx ? `now ${copying.def.name}` : 'nothing to copy now'})` : '');
+    return BX.jokerText(d, j.v, BX.copies(j), S) + (d.copyRight ? ` (${copying && copying.def.fx ? `now ${copying.def.name}` : 'nothing to copy now'})` : '');
   };
+  const copiesBadge = j => (BX.copies(j) > 1 ? `<b class="copies" aria-hidden="true" title="${BX.copies(j)} copies">×${BX.copies(j)}</b>` : '');
   const jokerTools = (j, i, dis) => {
     const name = BX.joker(j.id).name;
     return `<div class="tools"><button data-act="left" data-uid="${j.uid}" aria-label="Move ${name} left" ${i ? dis : 'disabled'}>◀</button>
@@ -87,10 +88,10 @@
       if (!j) return '<div class="joker empty">Joker slot</div>';
       const d = BX.joker(j.id), dis = V.anim ? 'disabled' : '';
       return `<div class="joker ${active.has(j.uid) ? '' : 'muted'}" data-id="${j.uid}" ${V.anim ? '' : 'data-list="jokers"'}><div class="pop"></div>
-        <img src="assets/jokers/${d.id}.svg" alt="" draggable="false"><h3 class="${d.rarity}">${d.name}</h3>
+        <img src="assets/jokers/${d.id}.svg" alt="" draggable="false">${copiesBadge(j)}<h3 class="${d.rarity}">${d.name}</h3>
         <p>${jokerInfo(j)}</p>
         ${jokerTools(j, i, dis)}
-        <div class="peek compact" role="button" tabindex="0" data-act="joker" data-uid="${j.uid}" title="${d.name}" aria-label="${d.name}: details"></div></div>`;
+        <div class="peek compact" role="button" tabindex="0" data-act="joker" data-uid="${j.uid}" title="${d.name}" aria-label="${d.name}${BX.copies(j) > 1 ? `, ${BX.copies(j)} copies` : ''}: details"></div></div>`;
     }).join('');
     fitJokers();
   }
@@ -187,7 +188,7 @@
   function drawShop() {
     const offer = (o, i) => {
       let pic, name, sub = '', text;
-      if (o.t === 'joker') { const d = BX.joker(o.id); pic = `<img src="assets/jokers/${d.id}.svg" alt="">`; name = d.name; sub = `<span class="rarity ${d.rarity}">${BX.RARITIES[d.rarity].name}</span>`; text = BX.jokerText(d); }
+      if (o.t === 'joker') { const d = BX.joker(o.id); pic = `<img src="assets/jokers/${d.id}.svg" alt="">`; name = d.name; sub = `<span class="rarity ${d.rarity}">${BX.RARITIES[d.rarity].name}</span>`; const have = BX.ownedJoker(S, o.id); text = BX.jokerText(d, have && have.v); if (have) text = `<b class="money">${o.sold ? `You have ${BX.copies(have)}` : `Upgrade: copy ${BX.copies(have) + 1} of yours`}</b><br>${text}`; }
       else if (o.gold) { pic = `<div class="icon money">$${o.gold}</div>`; name = 'Gold Card'; text = `Adds a $${o.gold} gold card to your deck. ${BX.goldText('it')}. Can't be played, upgraded or duplicated. The next one costs $${RULES.goldRise} more.`; }
       else if (o.t === 'up') { const u = BX.UPGRADES_BY_ID[o.id]; pic = `<div class="icon ${u.kind}">${u.icon}</div>`; name = u.name; text = `${u.text}. Choose ${u.pick > 1 ? `up to ${u.pick} cards` : '1 card'}.`; }
       else {
@@ -198,7 +199,7 @@
       }
       const why = BX.buyProblem(S, i);
       return `<div class="offer ${o.sold ? 'sold' : ''}">${pic}<div class="body"><h4>${name}</h4>${sub}<p>${text}</p>
-        <button class="buy" data-act="buy" data-i="${i}" ${why ? 'disabled' : ''} title="${why || ''}">${o.sold ? 'Sold' : why === 'No free joker slot' ? 'Slots full' : why === 'Deck too small' ? why : `Buy ${o.id === 'copy' ? 'from ' : ''}$${o.cost}`}</button></div></div>`;
+        <button class="buy" data-act="buy" data-i="${i}" ${why ? 'disabled' : ''} title="${why || ''}">${o.sold ? 'Sold' : why === 'No free joker slot' ? 'Slots full' : why === 'Deck too small' ? why : `Buy ${o.id === 'copy' ? 'from ' : ''}$${BX.offerCost(S, o)}`}</button></div></div>`;
     };
     const group = has => `<div class="offers ${S.shop.filter(has).length > 3 ? 'four' : ''}">${S.shop.map((o, i) => (has(o) ? offer(o, i) : '')).join('')}</div>`;
     const n = S.next, b = BX.BOSSES_BY_ID[n.id], cost = BX.rerollCost(S), bossCost = BX.bossRerollCost(S);
@@ -275,11 +276,11 @@
       return;
     }
     if (V.all) {
-      const owned = new Set(S.jokers.map(j => j.id)), grid = $('modal').querySelector('.all'), top = grid ? grid.scrollTop : 0;
+      const grid = $('modal').querySelector('.all'), top = grid ? grid.scrollTop : 0;
       $('modal').innerHTML = `<div class="veil" data-act="closeAll"><div class="sheet alljokers" role="dialog" aria-modal="true" aria-label="All jokers">
         <div class="shopbar"><h2>All jokers (${BX.JOKERS.length})</h2><button data-act="closeAll">Close</button></div>
         <div class="all" tabindex="0">${Object.entries(BX.RARITIES).map(([r, { name }]) => { const list = BX.JOKERS.filter(j => j.rarity === r); return `<h3 class="${r}">${name} (${list.length}), $${list[0].cost}</h3>
-          <div class="grid">${list.map(d => `<div class="entry"><img src="assets/jokers/${d.id}.svg" alt=""><div><h4>${d.name}</h4>${owned.has(d.id) ? '<b class="money">You have it</b>' : ''}<p>${BX.jokerText(d)}</p></div></div>`).join('')}</div>`; }).join('')}</div></div></div>`;
+          <div class="grid">${list.map(d => `<div class="entry"><img src="assets/jokers/${d.id}.svg" alt=""><div><h4>${d.name}</h4>${BX.ownedJoker(S, d.id) ? `<b class="money">You have ${BX.copies(BX.ownedJoker(S, d.id)) > 1 ? BX.copies(BX.ownedJoker(S, d.id)) : 'it'}</b>` : ''}<p>${BX.jokerText(d)}</p></div></div>`).join('')}</div>`; }).join('')}</div></div></div>`;
       $('modal').querySelector('.all').scrollTop = top;
       return;
     }

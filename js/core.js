@@ -9,11 +9,12 @@
     levelCost: 2, levelRise: 5, packDiscount: 1, packLevels: 3, packChance: 0.35,   // a level costs $1 more for every levelRise levels the hand has
     rewardEvery: 4, reward: 6, interestPer: 5, interestMax: 5, reroll: 4, bossReroll: 10, minDeck: 10,
     goldPrice: { 2: 2, 3: 3, 4: 4 }, goldRise: 1, goldDiscards: true, copyShare: 0.5,   // copyShare: part of the value of a card's upgrades that Duplicate adds to its price. goldPrice: price by what the gold card pays, and how much more after each one bought
+    ownedWeight: 4,   // a joker you have is this many times as likely in the shop as another of its rarity
     shopJokers: 2, shopOffers: 2,   // a shop has this many jokers, and this many other offers: each a hand level or a card upgrade, at random
     crystalChance: 1 / 3, crystalCost: 10, crystalRise: 2,   // Crystal Ball: how often a shop has it, and its price, which rises with each one bought
     unlockAt: 15,   // bosses to beat with a deck to unlock the next one
     // log10 of the boss target: start, slope, curve, then a late term (size, growth) that catches runaway builds.
-    target: [2.3, 0.08, 0.002, 0.04, 1.2],
+    target: [2.3, 0.08, 0.002, 0.12, 1.195],
   };
 
   /* ---------- Big numbers: value = m * 10^e. Exact (e = 0) below 1e15. ---------- */
@@ -166,24 +167,27 @@
   /* ---------- Jokers ---------- */
   BX.joker = id => BX.JOKERS_BY_ID[id];
   BX.boss = S => BX.BOSSES_BY_ID[S.boss.id];
+  // How many copies of a joker were bought. Jokers from before copies existed have no n.
+  BX.copies = inst => (inst && inst.n) || 1;
   // Copying jokers borrow the abilities of the next non-copying joker to the right.
+  // times: how often the effects count, which is the copies of the joker times those of every Mirror in between.
   BX.activeJokers = S => {
     const muted = S.phase === 'play' && BX.boss(S).muteFirst ? S.jokers[0] : null;
     return S.jokers.map((inst, i) => {
       if (inst === muted) return null;
-      let k = i;
-      while (S.jokers[k] && BX.joker(S.jokers[k].id).copyRight) k++;
+      let k = i, times = 1;
+      while (S.jokers[k] && BX.joker(S.jokers[k].id).copyRight) times *= BX.copies(S.jokers[k++]);
       const src = S.jokers[k];
       if (!src || src === muted) return null;
-      return { inst, src, def: BX.joker(src.id), copy: k !== i };
+      return { inst, src, def: BX.joker(src.id), copy: k !== i, times: times * BX.copies(src) };
     }).filter(Boolean);
   };
   // Passive rule changes from the deck, jokers and the boss, added together.
   BX.mods = S => {
     const out = {};
-    const merge = m => { for (const k in m || {}) out[k] = m[k] === true ? true : (out[k] || 0) + m[k]; };
+    const merge = (m, n = 1) => { for (const k in m || {}) out[k] = m[k] === true ? true : (out[k] || 0) + m[k] * n; };
     merge(BX.deckOf(S).mods);
-    BX.activeJokers(S).forEach(a => { if (!a.copy) merge(a.def.mods); });
+    BX.activeJokers(S).forEach(a => { if (!a.copy) merge(a.def.mods, a.times); });
     if (S.phase === 'play') merge(BX.boss(S).mods);
     return out;
   };
@@ -213,10 +217,10 @@
   /* Runs joker effects outside of scoring (boss beaten, discards...). */
   BX.fire = (S, on, extra = {}) => {
     const out = [];
-    BX.activeJokers(S).forEach(({ inst, src, def, copy }) => (def.fx || []).forEach(fx => {
+    BX.activeJokers(S).forEach(({ inst, src, def, copy, times }) => (def.fx || []).forEach(fx => {
       const x = { S, src, ...extra };
       if (fx.on !== on || !passes(fx.if, x)) return;
-      if (fx.do.money) { const n = value(fx.do.money, x); S.money += n; out.push({ name: BX.joker(inst.id).name, money: n }); }
+      if (fx.do.money) { const n = value(fx.do.money, x) * times; S.money += n; out.push({ name: BX.joker(inst.id).name, money: n }); }
       if (fx.do.grow && !copy) src.v = round4(src.v + value(fx.do.grow, x));
     }));
     return out;
@@ -246,25 +250,25 @@
       exp(n, who) { const b = exp; exp = round4(Math.max(RULES.minExp, exp + n)); step(who, 'exp', sign(n), b, exp); },
       money(n, who) { money += n; step(who, 'money', `+$${n}`, '', ''); },
     };
-    const apply = (effects, x, who) => {
+    const apply = (effects, x, who, times = 1) => {
       for (const k of ['chips', 'mult', 'xmult', 'exp', 'money']) {
         if (effects[k] === undefined) continue;
-        const n = value(effects[k], x);
+        const v = value(effects[k], x), n = k === 'xmult' ? v ** times : v * times;
         if (n && !(k === 'xmult' && n === 1)) ops[k](n, who);
       }
     };
     const jokers = BX.activeJokers(S);
-    const fire = (on, extra) => jokers.forEach(({ inst, src, def, copy }) => (def.fx || []).forEach(fx => {
+    const fire = (on, extra) => jokers.forEach(({ inst, src, def, copy, times }) => (def.fx || []).forEach(fx => {
       if (fx.on !== on) return;
       const x = { S, src, ev, played, held, lv, dry, ...extra };
       if (!passes(fx.if, x)) return;
-      const who = { id: inst.uid, name: BX.joker(inst.id).name };
+      const who = { id: inst.uid, name: BX.joker(inst.id).name + (times > 1 ? ` (counts ${times} times)` : '') };
       if (fx.do.grow && !copy && !dry) {
         const b = src.v;
         src.v = round4(src.v + value(fx.do.grow, x));
         step(who, 'grow', 'grows', b, src.v);
       }
-      apply(fx.do, x, who);
+      apply(fx.do, x, who, times);
     }));
 
     // add: what this type adds. now: chips, mult and exp so far.
@@ -281,9 +285,9 @@
       const who = { id: card.id, name: BX.cardName(card) }, up = card.up;
       if (BX.isDebuffed(S, card)) return step(who, 'note', 'disabled by boss', '', '');
       let times = 1 + (up.retrigger || 0);
-      jokers.forEach(({ src, def }) => (def.fx || []).forEach(fx => {
+      jokers.forEach(({ src, def, times: n }) => (def.fx || []).forEach(fx => {
         const x = { S, src, ev, played, held, card, index, dry };
-        if (fx.on === 'retrigger' && passes(fx.if, x)) times += value(fx.do.times, x);
+        if (fx.on === 'retrigger' && passes(fx.if, x)) times += value(fx.do.times, x) * n;
       }));
       for (let t = 0; t < times; t++) {   // $ badges (no longer sold, but in older runs) pay only the first time
         if (t) { step(who, 'note', `retrigger ${t}`, '', ''); fire('retriggered', { card, index }); }
