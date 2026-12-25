@@ -26,6 +26,8 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 ## Checks
 - `node --test tests/core.test.js` tests the rules.
 - `node tests/sim.js 200` plays 200 simulated runs and prints how far they get. Try a rule change without editing: `node tests/sim.js 200 '{"reward":8}'`. Add `noperks` at the end to play without permanent upgrades, or a deck's id (e.g. `twotone`) to play with that deck, or `flush` for players that only go for flushes.
+- `node tests/planner.js 100` plays runs with players that have a goal: they pick a plan (a hand type, and whether to save discards) and buy only what helps it more than keeping the money. Prints how far they get and what each joker was worth to them, in $. It uses half the CPU cores; add `last=26` to stop runs at boss 26, because a few very long ones take most of the time. The other options are at the top of the file.
+- `node tests/hands.js` shows what each hand type scores at level 1 and how often it beats an early boss in one hand. Try other values: `node tests/hands.js 1000 '{"three":{"mult":2}}'`.
 
 ## Design decisions
 - No small/big blinds: every round is a boss with a twist, forever. The shop shows the next one, and it can be swapped for $10, then $20, $30... (the price resets in the next shop).

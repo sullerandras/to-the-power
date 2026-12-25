@@ -44,3 +44,43 @@ A fixed end (e.g. 15 bosses, highest profit wins): the least liked option. Maybe
 | Gilding pays once per hand | 8% |
 | All upgrades +30% per purchase | 5% |
 | Reroll + Duplicate by value + Gilding once per hand | 0% |
+
+## Findings of 2026-12-25 (version 7), and what to do next
+Nothing in this section is built yet, except the two tools: `tests/planner.js` and `tests/hands.js`.
+
+**Next step, before changing joker prices** (it changes what jokers are worth): lift the hands below a flush.
+- Three of a Kind +1 mult and Two Pair +1 mult; Full House and Four of a Kind −1 mult, because they contain the smaller hands. This version is not tested yet. Check with `tests/hands.js` and `tests/planner.js` that flushes stay good and runs don't get much longer.
+- Why: boss 1 needs 200. Pair (typically 52), Two Pair (96) and Three of a Kind (162, at most 189) can't reach it in one hand, while Straight (at least 200), Flush (236) and Full House (208) always can. Unused plays pay $1 each, so going for a flush is right: it beats boss 1 in one hand 96% of the time.
+- By boss 3 (target 330) a flush does it only 19% of the time and the pairs plan 38%, but one flush level ($2) takes a typical flush from about 290 to 540.
+- Tried and far too strong: Three of a Kind +10 chips and +1 mult, Two Pair +10 chips and +2 mult, without lowering the others. The pairs plan then beat boss 5 in one hand 64% of the time instead of 7%.
+- Keep the $1 for each unused play: aiming to win in one hand is fun.
+
+**Joker prices.** What a first copy was worth to the planning players, median in $ (150 runs, stopped at boss 26). The order means more than the amounts, which rest on an assumed value of a dollar. Rare and legendary jokers were seen only a few times.
+
+| Joker | Price | Bosses 1-4 | 5-12 | 13+ |
+|---|---|---|---|---|
+| Class Clown | $5 | 21 | 2 | -1 |
+| Oddball | $5 | 44 | 16 | 0 |
+| Triplets | $5 | 7 | -1 | -3 |
+| Hoarder | $5 | 1 | 1 | -2 |
+| Snowball | $7 | 11 | -1 | -2 |
+| Small Fry | $7 | 2 | 0 | -3 |
+| Encore | $7 | 3 | 0 | -4 |
+| Grand Finale | $10 | 3 | 4 | 2 |
+| Slow Burn | $10 | 56 | 45 | 13 |
+| Purist | $10 | 58 | 40 | 15 |
+
+- Most jokers that add a fixed amount are useless after about boss 5, even for free. Lower prices help early; only stronger effects can fix them later.
+- Class Clown makes weak hands win. Someone who goes for flushes doesn't need that, so it looks useless to them.
+- Proposed prices (a `cost` on the joker in `js/jokers.js`): $3 for Class Clown, Heartthrob, Gardener, Jeweller, Triplets, Ladder, Hoarder and Recycler; $4 for Snowball, Small Fry, Encore and Group Photo; $6 for Grand Finale and Full Throttle.
+- Random prices: $1 up or down, and sometimes an offer at half price. A cheap Monochrome may make you change your build. The price should not depend on your build: that would make good finds expensive and give away what is good for you. Selling must then pay half of what was really paid.
+- Make growing jokers keep up. Snowball reaches about +30 mult by boss 15, which is nothing next to a few monster cards. For example, let it gain more with each boss beaten.
+
+**How far to trust the planning players.** They typically beat 14 bosses (the players in `tests/sim.js` 12), a few reach 40. Most never build monster cards, so trust them most for bosses 1-12. The worth of Piggy Bank, Tip Jar and Coupon Clipper is a formula in `tests/planner.js`, not a measurement, and Kaleidoscope and Polymath are flattered by the upgraded cards the players imagine having later. Skipping the first shop to save money made no clear difference (13.7 against 14.4 bosses, 60 runs each).
+
+## Playtests so far
+- Version 5, small shop, Basic Deck: beat 32 bosses, with Flush at level 102 thanks to two Mentor queens and slow play. That led to the Mentor change.
+- Version 6, Two-Tone Deck: beat 44, lost to The Wall with $83 left. No hand level above 19; the power came from five aces of spades with 4-7 Loops each, plus exp jokers. Bosses 34-44 were each beaten in one hand.
+- Version 7 (copies of jokers, steeper targets) is aimed at about boss 40 for this kind of play. Still to find out: do jokers feel worth it now, how far does a run get, and does money still pile up?
+
+What to keep: broken, stacked builds are wanted, but a run should end at some point. Prices that make you save up for a good purchase are good. Benefits with a visible risk, like gold cards, work well.
