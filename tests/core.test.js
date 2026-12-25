@@ -143,20 +143,34 @@ test('gold cards cannot be played, upgraded or copied, and cost more each time',
   assert.equal(BX.playProblem(S, [a.id]), null);        // The Judge counts only cards that can be played
   const T = shopWith(100); T.deck.push(g);
   T.shop = [{ t: 'up', id: 'copy', cost: 5 }, { t: 'up', id: 'gold', gold: 4, cost: BX.goldCost(T, 4) }];
-  assert.equal(BX.buy(T, 0, [g.id]), false);
   assert.ok(BX.buy(T, 1)); assert.equal(T.deck.at(-1).gold, 4);
   assert.deepEqual([T.money, BX.goldCost(T, 4)], [96, 5]);
+  T.perks.hand = 99; assert.ok(BX.buy(T, 0));           // deals the whole deck, but no gold cards
+  assert.ok(T.dealt.cards.length === 52 && !T.dealt.cards.includes(g.id));
+  assert.equal(BX.choose(T, [g.id]), false);
 });
 test('Duplicate costs more for a card with more upgrades', () => {
   const T = shopWith(30), king = C('Kh', { chips: 105, grow: 5, mult: 12, xmult: 1.4 ** 4, retrigger: 2, magnet: 1 }), plain = C('2c');
   T.deck.push(king, plain);
-  const offer = () => { T.shop = [{ t: 'up', id: 'copy', cost: 5 }]; };
+  const offer = () => { T.shop = [{ t: 'up', id: 'copy', cost: 5 }]; assert.ok(BX.buy(T, 0)); T.dealt.cards = [king.id, plain.id]; };
   offer(); assert.equal(BX.upgradeValue(king), 52);     // 3 × 1.5 + 2 + 3 × 1.5 + 4 × 6 + 2 × 6 + 5
-  assert.equal(BX.offerCost(T, T.shop[0], [king.id]), 31);
-  assert.equal(BX.buy(T, 0, [king.id]), false); assert.equal(T.money, 30);
-  assert.ok(BX.buy(T, 0, [plain.id])); assert.equal(T.money, 25);
-  offer(); T.money = 31; assert.ok(BX.buy(T, 0, [king.id])); assert.equal(T.money, 0);
+  assert.equal(BX.extraCost(T, [king.id]), 26);
+  assert.equal(BX.choose(T, [king.id]), false); assert.equal(T.money, 25);   // the $5 are paid, the extra $26 are not there
+  assert.ok(BX.choose(T, [plain.id])); assert.equal(T.money, 25);
+  T.money = 31; offer(); assert.ok(BX.choose(T, [king.id])); assert.equal(T.money, 0);
   assert.deepEqual(T.deck.at(-1).up, king.up);
+});
+test('a card upgrade is paid first, then deals as many random cards as the hand size', () => {
+  const T = shopWith(50), offer = () => { T.shop = [{ t: 'up', id: 'mult', cost: 3 }, { t: 'level', id: 'pair', levels: 1, cost: 2 }]; };
+  offer(); assert.ok(BX.buy(T, 0));
+  assert.deepEqual([T.money, T.dealt.cards.length, new Set(T.dealt.cards).size], [47, 8, 8]);
+  assert.equal(BX.buy(T, 1), false); BX.nextBoss(T); assert.equal(T.phase, 'shop');   // choose or skip first
+  const [a, b, c] = T.dealt.cards, other = T.deck.find(x => !T.dealt.cards.includes(x.id)).id;
+  for (const ids of [[], [a, b, c], [a, other]]) assert.equal(BX.choose(T, ids), false);
+  assert.ok(BX.choose(T, [a, b]));
+  assert.deepEqual([T.deck.filter(x => x.up.mult).map(x => x.id).sort(), T.dealt, T.money], [[a, b].sort(), null, 47]);
+  offer(); T.perks = { hand: 2 }; assert.ok(BX.buy(T, 0)); assert.equal(T.dealt.cards.length, 10);
+  BX.skipDeal(T); assert.deepEqual([T.money, T.dealt, T.shop[0].sold], [44, null, true]);   // no refund
 });
 test('a hand of only gold cards and no discards ends the run instead of getting stuck', () => {
   const S = deal(run(), [C('9s'), gold(2)], [gold(2), gold(3)]);

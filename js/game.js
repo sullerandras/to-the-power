@@ -233,26 +233,26 @@
     return true;
   };
 
-  // The price of an offer. A joker's depends on the copies you have. Duplicate's depends on the chosen card; without one this is the lowest price.
-  BX.offerCost = (S, o, cardIds = []) => o.t === 'joker' ? BX.jokerCost(S, o.id) : o.cost + (o.id === 'copy' ? BX.cards(S, cardIds).reduce((n, c) => n + Math.round(RULES.copyShare * BX.upgradeValue(c)), 0) : 0);
-  BX.buyProblem = (S, i, cardIds = []) => {
+  // The price of an offer. A joker's depends on the copies you have.
+  BX.offerCost = (S, o) => (o.t === 'joker' ? BX.jokerCost(S, o.id) : o.cost);
+  BX.buyProblem = (S, i) => {
     const o = S.shop[i];
     if (!o || o.sold) return 'Sold';
-    if (S.money < BX.offerCost(S, o, cardIds)) return 'Not enough money';
+    if (S.dealt) return 'Choose cards first';
+    if (S.money < BX.offerCost(S, o)) return 'Not enough money';
     if (o.t === 'joker' && !ownedJoker(S, o.id) && BX.freeSlots(S) <= 0) return 'No free joker slot';
     if (o.id === 'remove' && S.deck.filter(c => !c.gold).length < RULES.minDeck + BX.UPGRADES_BY_ID.remove.pick) return 'Deck too small';
     return null;
   };
-  BX.buy = (S, i, cardIds = []) => {
-    if (S.phase !== 'shop' || BX.buyProblem(S, i, cardIds)) return false;
-    const o = S.shop[i], cost = BX.offerCost(S, o, cardIds);
+  // A card upgrade is a lucky draw: it is paid first, then deals random cards into S.dealt. BX.choose or BX.skipDeal ends that.
+  BX.buy = (S, i) => {
+    if (S.phase !== 'shop' || BX.buyProblem(S, i)) return false;
+    const o = S.shop[i], cost = BX.offerCost(S, o);
     if (o.gold) {
       S.deck.push({ id: S.nextId++, r: 0, s: 4, gold: o.gold, up: {} });
       S.goldBought = (S.goldBought || 0) + 1;
     } else if (o.t === 'up') {
-      const u = BX.UPGRADES_BY_ID[o.id];
-      if (!cardIds.length || cardIds.length > u.pick || BX.cards(S, cardIds).some(c => c.gold)) return false;
-      BX.cards(S, cardIds).forEach(c => u.apply(c, S));
+      S.dealt = { id: o.id, cards: BX.dealCards(S) };
     } else if (o.t === 'level') {
       S.hands[o.id].lv += o.levels;
     } else {
@@ -263,6 +263,26 @@
     S.money -= cost; o.sold = true;
     return true;
   };
+
+  // As many random cards as your hand size. Gold cards can't be upgraded, so they are left out.
+  BX.dealCards = S => BX.shuffle(S, S.deck.filter(c => !c.gold).map(c => c.id)).slice(0, BX.handSize(S));
+  // Duplicate costs extra for a card with upgrades, paid when it is chosen.
+  BX.extraCost = (S, cardIds) => (S.dealt.id === 'copy' ? BX.cards(S, cardIds).reduce((n, c) => n + Math.round(RULES.copyShare * BX.upgradeValue(c)), 0) : 0);
+  /* Reason these cards can't get the paid upgrade, or null. */
+  BX.chooseProblem = (S, cardIds) => {
+    if (!S.dealt) return 'Not now';
+    if (!cardIds.length || new Set(cardIds).size > BX.UPGRADES_BY_ID[S.dealt.id].pick || !cardIds.every(id => S.dealt.cards.includes(id))) return 'Choose from the dealt cards';
+    return S.money < BX.extraCost(S, cardIds) ? 'Not enough money' : null;
+  };
+  BX.choose = (S, cardIds) => {
+    if (BX.chooseProblem(S, cardIds)) return false;
+    const u = BX.UPGRADES_BY_ID[S.dealt.id];
+    S.money -= BX.extraCost(S, cardIds);
+    BX.cards(S, [...new Set(cardIds)]).forEach(c => u.apply(c, S));
+    S.dealt = null;
+    return true;
+  };
+  BX.skipDeal = S => { S.dealt = null; };   // no refund
 
   BX.perkCost = (S, id) => { const p = BX.PERKS_BY_ID[id]; return p.cost + p.rise * BX.perkCount(S, id); };
   // One permanent upgrade per shop, never the same as in the shop before. Rerolls don't change it.
@@ -301,5 +321,5 @@
     a.splice(to, 0, x);
     return a;
   };
-  BX.nextBoss = S => { if (S.phase === 'shop') BX.startBoss(S); };
+  BX.nextBoss = S => { if (S.phase === 'shop' && !S.dealt) BX.startBoss(S); };
 })(globalThis.BX = globalThis.BX || {});

@@ -113,8 +113,8 @@ const judge = (S, plan) => ({ now: power(S, plan, NOW), later: BLIND ? 0 : power
 
 /* ---------- Shopping ---------- */
 const targetLog = (S, ahead) => B.log(BX.target(Math.max(1, S.boss.n + ahead - BX.perkCount(S, 'slow')), 'thorn'));
-function targets(S, u, plan) {   // the cards an upgrade goes on
-  const good = deckFor(S, plan), off = good.slice().reverse();
+function targets(S, u, plan, dealt) {   // the dealt cards an upgrade goes on
+  const good = deckFor(S, plan).filter(c => dealt.includes(c.id)), off = good.slice().reverse();
   if (u.id === 'remove') return off.slice(0, 3);
   if (u.id === 'held' || u.id === 'mentor') return off.sort((a, b) => size(b) - size(a)).slice(0, 1);
   if (u.id === 'rank') return good.filter(c => c.r < 14).slice(0, 2);
@@ -160,9 +160,16 @@ function shop(S, me, notes) {
       } else if (o.t === 'level') {
         offer(tested(T => { T.hands[o.id].lv += o.levels; }) - price(o.cost), () => BX.buy(S, i));
       } else if (!o.gold) {
-        const u = BX.UPGRADES_BY_ID[o.id], ids = targets(S, u, plan).map(c => c.id);
-        if (!ids.length || BX.buyProblem(S, i, ids)) continue;
-        offer(tested(T => { ids.forEach(id => u.apply(BX.card(T, id), T)); }) - price(BX.offerCost(S, o, ids)), () => BX.buy(S, i, ids));
+        if (BX.buyProblem(S, i)) continue;
+        // Judged by an imagined deal, because the real one is seen only after paying.
+        const u = BX.UPGRADES_BY_ID[o.id], D = clone(S); D.rng = (S.seed + S.boss.n * 6151 + turn * 389 + i * 97) | 0; D.dealt = { id: u.id, cards: BX.dealCards(D) };
+        const pick = T => targets(T, u, plan, T.dealt.cards).map(c => c.id).filter(id => BX.extraCost(T, [id]) <= T.money);
+        D.money -= o.cost; const ids = pick(D); if (!ids.length) continue;
+        offer(tested(T => { ids.forEach(id => u.apply(BX.card(T, id), T)); }) - price(o.cost + BX.extraCost(D, ids)), () => {
+          if (!BX.buy(S, i)) return;
+          const real = pick(S);
+          if (!real.length || tested(T => { real.forEach(id => u.apply(BX.card(T, id), T)); }) <= price(BX.extraCost(S, real)) || !BX.choose(S, real)) BX.skipDeal(S);
+        });
       }
     }
     const { id, sold } = S.special, cost = BX.perkCost(S, id);

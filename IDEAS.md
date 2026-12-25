@@ -82,5 +82,6 @@ Nothing in this section is built yet, except the two tools: `tests/planner.js` a
 - Version 5, small shop, Basic Deck: beat 32 bosses, with Flush at level 102 thanks to two Mentor queens and slow play. That led to the Mentor change.
 - Version 6, Two-Tone Deck: beat 44, lost to The Wall with $83 left. No hand level above 19; the power came from five aces of spades with 4-7 Loops each, plus exp jokers. Bosses 34-44 were each beaten in one hand.
 - Version 7 (copies of jokers, steeper targets) is aimed at about boss 40 for this kind of play. Still to find out: do jokers feel worth it now, how far does a run get, and does money still pile up?
+- Version 8 (card upgrades are a lucky draw: pay, then choose from random cards): quite hard, runs end around boss 16 or 17, but other hands than flushes get used too. Kept as it is for now.
 
 What to keep: broken, stacked builds are wanted, but a run should end at some point. Prices that make you save up for a good purchase are good. Benefits with a visible risk, like gold cards, work well.

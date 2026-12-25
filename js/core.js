@@ -8,7 +8,7 @@
     startMoney: 4, expEvery: 10, expStep: 0.1, minExp: 0.1,
     levelCost: 2, levelRise: 5, packDiscount: 1, packLevels: 3, packChance: 0.35,   // a level costs $1 more for every levelRise levels the hand has
     rewardEvery: 4, reward: 6, interestPer: 5, interestMax: 5, reroll: 4, bossReroll: 10, minDeck: 10,
-    goldPrice: { 2: 2, 3: 3, 4: 4 }, goldRise: 1, goldDiscards: true, copyShare: 0.5,   // copyShare: part of the value of a card's upgrades that Duplicate adds to its price. goldPrice: price by what the gold card pays, and how much more after each one bought
+    goldPrice: { 2: 2, 3: 3, 4: 4 }, goldRise: 1, goldDiscards: true, copyShare: 0.5,   // copyShare: part of the value of a card's upgrades that Duplicate costs on top of its price. goldPrice: price by what the gold card pays, and how much more after each one bought
     ownedWeight: 4,   // a joker you have is this many times as likely in the shop as another of its rarity
     shopJokers: 2, shopOffers: 2,   // a shop has this many jokers, and this many other offers: each a hand level or a card upgrade, at random
     crystalChance: 1 / 3, crystalCost: 10, crystalRise: 2,   // Crystal Ball: how often a shop has it, and its price, which rises with each one bought

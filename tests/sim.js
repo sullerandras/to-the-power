@@ -43,7 +43,9 @@ function shop(S) {
       else if (o.gold) BX.buy(S, i);
       else if (o.t === 'up' && !/remove|rank|suit/.test(o.id)) {
         const u = BX.UPGRADES_BY_ID[o.id];
-        BX.buy(S, i, S.deck.filter(c => !c.gold).sort((a, b) => Object.keys(b.up).length - Object.keys(a.up).length || b.r - a.r).slice(0, u.pick).map(c => c.id));
+        if (!BX.buy(S, i)) continue;
+        const ids = BX.cards(S, S.dealt.cards).sort((a, b) => Object.keys(b.up).length - Object.keys(a.up).length || b.r - a.r).filter(c => BX.extraCost(S, [c.id]) <= S.money).slice(0, u.pick).map(c => c.id);
+        if (!BX.choose(S, ids)) BX.skipDeal(S);
       }
     }
     // A bigger hand only up to 11 cards, to keep this fast.

@@ -67,7 +67,7 @@
   BX.byStrength = (a, b) => BX.upgradeCount(b) - BX.upgradeCount(a) || b.r - a.r;
 
   /* Card upgrades. All of them stack, on any card, any number of times.
-     pick: how many cards you may choose.  apply(card, S) changes one card. */
+     pick: how many of the dealt cards you may choose (see BX.buy).  apply(card, S) changes one card. */
   const add = (k, n) => c => { c.up[k] = Math.round(((c.up[k] || 0) + n) * 1e4) / 1e4; };
   const times = (k, n) => c => { c.up[k] = (c.up[k] || 1) * n; };
   BX.UPGRADES = [
@@ -82,7 +82,7 @@
     { id: 'magnet', icon: '🧲', kind: 'money', name: 'Magnet', text: 'Drawn before other cards. The more magnets on a card, the earlier', pick: 1, cost: 5, weight: 5, apply: add('magnet', 1) },
     { id: 'mentor', icon: '✋Lv', kind: 'held', name: 'Mentor', text: 'If left in hand when you play, one random hand type in the played hand gains 1 level, then this card is discarded', pick: 1, cost: 6, weight: 4, apply: add('mentor', 1) },
     { id: 'exp', icon: '^.03', kind: 'exp', name: 'Power Rune', text: '+0.03 exp when scored', pick: 1, cost: 9, weight: 2, apply: add('exp', 0.03) },
-    { id: 'copy', icon: '⧉', kind: 'note', name: 'Duplicate', text: `Add an exact copy to your deck. The price goes up by ${Math.round(BX.RULES.copyShare * 100)}% of what the upgrades on the card cost`, pick: 1, cost: 5, weight: 5,
+    { id: 'copy', icon: '⧉', kind: 'note', name: 'Duplicate', text: `Add an exact copy to your deck. A card with upgrades costs extra: ${Math.round(BX.RULES.copyShare * 100)}% of what they cost`, pick: 1, cost: 5, weight: 5,
       apply: (c, S) => S.deck.push({ ...c, id: S.nextId++, up: { ...c.up } }) },
     { id: 'remove', icon: '✕', kind: 'note', name: 'Shredder', text: 'Remove from your deck', pick: 3, cost: 3, weight: 5,
       apply: (c, S) => { if (S.deck.length > BX.RULES.minDeck) S.deck = S.deck.filter(d => d.id !== c.id); } },
@@ -95,7 +95,7 @@
      The price rises by `rise` with each one bought. max: how many you can buy (no limit if left out).
      What they do is in game.js; look for perkCount. */
   BX.PERKS = [
-    { id: 'hand', icon: '✋+1', kind: 'chips', name: 'Bigger Hand', text: '+1 hand size', cost: 12, rise: 6 },
+    { id: 'hand', icon: '✋+1', kind: 'chips', name: 'Bigger Hand', text: '+1 hand size, also when cards are dealt for a card upgrade', cost: 12, rise: 6 },
     { id: 'slot', icon: '▢+1', kind: 'exp', name: 'Extra Slot', text: '+1 joker slot', cost: 15, rise: 10 },
     { id: 'discard', icon: '🗑+1', kind: 'mult', name: 'Second Thoughts', text: '+1 discard', cost: 10, rise: 6 },
     { id: 'play', icon: '▶+1', kind: 'chips', name: 'Overtime', text: '+1 play', cost: 14, rise: 10 },

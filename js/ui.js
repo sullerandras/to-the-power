@@ -3,7 +3,7 @@
   'use strict';
   const { B, RULES, sound } = BX, $ = id => document.getElementById(id);
   const SAVE = 'to-the-power.run', PREFS = 'to-the-power.prefs';
-  const V = { sel: new Set(), anim: null, tab: 'log', open: new Set(), picker: null, all: false, confirm: null, last: null, joker: null, decks: false, unlocked: null };
+  const V = { sel: new Set(), anim: null, tab: 'log', open: new Set(), picks: new Set(), all: false, confirm: null, last: null, joker: null, decks: false, unlocked: null };
   let prefs = { speed: 'normal', volume: 'normal', best: 0, bestHand: null, decks: {} }, S;   // decks: most bosses beaten with each
 
   /* ---------- Saving ---------- */
@@ -190,7 +190,7 @@
       let pic, name, sub = '', text;
       if (o.t === 'joker') { const d = BX.joker(o.id); pic = `<img src="assets/jokers/${d.id}.svg" alt="">`; name = d.name; sub = `<span class="rarity ${d.rarity}">${BX.RARITIES[d.rarity].name}</span>`; const have = BX.ownedJoker(S, o.id); text = BX.jokerText(d, have && have.v); if (have) text = `<b class="money">${o.sold ? `You have ${BX.copies(have)}` : `Upgrade: copy ${BX.copies(have) + 1} of yours`}</b><br>${text}`; }
       else if (o.gold) { pic = `<div class="icon money">$${o.gold}</div>`; name = 'Gold Card'; text = `Adds a $${o.gold} gold card to your deck. ${BX.goldText('it')}. Can't be played, upgraded or duplicated. The next one costs $${RULES.goldRise} more.`; }
-      else if (o.t === 'up') { const u = BX.UPGRADES_BY_ID[o.id]; pic = `<div class="icon ${u.kind}">${u.icon}</div>`; name = u.name; text = `${u.text}. Choose ${u.pick > 1 ? `up to ${u.pick} cards` : '1 card'}.`; }
+      else if (o.t === 'up') { const u = BX.UPGRADES_BY_ID[o.id]; pic = `<div class="icon ${u.kind}">${u.icon}</div>`; name = u.name; text = `${u.text}. Pay, then choose ${u.pick > 1 ? `up to ${u.pick}` : '1'} of ${BX.handSize(S)} random cards.`; }
       else {
         const lv = S.hands[o.id].lv - (o.sold ? o.levels : 0),   // once bought, keep showing what it did
           a = BX.handStats(o.id, lv, S), b = BX.handStats(o.id, lv + o.levels, S);
@@ -199,7 +199,7 @@
       }
       const why = BX.buyProblem(S, i);
       return `<div class="offer ${o.sold ? 'sold' : ''}">${pic}<div class="body"><h4>${name}</h4>${sub}<p>${text}</p>
-        <button class="buy" data-act="buy" data-i="${i}" ${why ? 'disabled' : ''} title="${why || ''}">${o.sold ? 'Sold' : why === 'No free joker slot' ? 'Slots full' : why === 'Deck too small' ? why : `Buy ${o.id === 'copy' ? 'from ' : ''}$${BX.offerCost(S, o)}`}</button></div></div>`;
+        <button class="buy" data-act="buy" data-i="${i}" ${why ? 'disabled' : ''} title="${why || ''}">${o.sold ? 'Sold' : why === 'No free joker slot' ? 'Slots full' : why === 'Deck too small' ? why : `Buy $${BX.offerCost(S, o)}`}</button></div></div>`;
     };
     const group = has => `<div class="offers ${S.shop.filter(has).length > 3 ? 'four' : ''}">${S.shop.map((o, i) => (has(o) ? offer(o, i) : '')).join('')}</div>`;
     const n = S.next, b = BX.BOSSES_BY_ID[n.id], cost = BX.rerollCost(S), bossCost = BX.bossRerollCost(S);
@@ -259,7 +259,7 @@
   const sortedDeck = () => S.deck.slice().sort((a, b) => a.s - b.s || b.r - a.r || a.id - b.id);
 
   function drawModal() {
-    const p = V.picker, at = jokerAt(V.joker);
+    const p = S.dealt, at = jokerAt(V.joker);
     if (V.decks) {
       const old = $('modal').querySelector('.all'), top = old ? old.scrollTop : 0, going = S.phase !== 'over';
       $('modal').innerHTML = `<div class="veil" data-act="closeDecks"><div class="sheet alljokers" role="dialog" aria-modal="true" aria-label="Choose a deck">
@@ -292,12 +292,12 @@
       return;
     }
     if (!p) { $('modal').innerHTML = ''; return; }
-    const u = BX.UPGRADES_BY_ID[S.shop[p.i].id], grid = document.querySelector('.picker .deck'), top = grid ? grid.scrollTop : 0;
-    const o = S.shop[p.i], why = p.sel.size ? BX.buyProblem(S, p.i, [...p.sel]) : null;
+    const u = BX.UPGRADES_BY_ID[p.id], picks = [...V.picks], grid = document.querySelector('.picker .deck'), top = grid ? grid.scrollTop : 0;
+    const why = picks.length ? BX.chooseProblem(S, picks) : null, extra = BX.extraCost(S, picks);
     $('modal').innerHTML = `<div class="veil"><div class="sheet picker" role="dialog" aria-modal="true" aria-label="${u.name}"><div><h2>${u.name}</h2>
-      <p>${u.text}. Choose ${u.pick > 1 ? `up to ${u.pick} cards` : '1 card'}.</p></div>
-      <div class="deck">${sortedDeck().filter(c => !c.gold).map(c => cardHTML(c, { cls: p.sel.has(c.id) ? 'sel' : '', act: 'pick', price: u.id === 'copy' && BX.offerCost(S, o, [c.id]) })).join('')}</div>
-      <div class="actions"><button data-act="cancel">Cancel</button><button class="primary" data-act="apply" ${p.sel.size && !why ? '' : 'disabled'}>${why ? `${why}: ` : 'Buy for '}$${BX.offerCost(S, o, [...p.sel])}${why ? ` (you have ${dollars(S.money)})` : ''}</button></div></div></div>`;
+      <p>${u.text}. Choose ${u.pick > 1 ? `up to ${u.pick} of these cards` : '1 of these cards'}, or skip.</p></div>
+      <div class="deck">${BX.cards(S, p.cards).sort((a, b) => b.r - a.r || a.s - b.s).map(c => cardHTML(c, { cls: V.picks.has(c.id) ? 'sel' : '', act: 'pick', price: BX.extraCost(S, [c.id]) })).join('')}</div>
+      <div class="actions"><button data-act="skipDeal">Skip (no refund)</button><button class="primary" data-act="apply" ${picks.length && !why ? '' : 'disabled'}>${why ? `${why}: ` : u.name}${extra ? `${why ? '' : ' for '}$${extra}` : ''}${why ? ` (you have ${dollars(S.money)})` : ''}</button></div></div></div>`;
     document.querySelector('.picker .deck').scrollTop = top;
   }
 
@@ -374,7 +374,7 @@
   const menu = open => document.body.classList.toggle('menu', open);
   function newRun(deckId) {
     menu(false); V.joker = null; V.decks = false; V.unlocked = null;
-    S = BX.newRun(undefined, deckId); V.sel.clear(); V.open.clear(); V.last = null; V.picker = null;
+    S = BX.newRun(undefined, deckId); V.sel.clear(); V.open.clear(); V.last = null; V.picks.clear();
   }
 
   const ACTIONS = {
@@ -392,16 +392,16 @@
     shop() { BX.enterShop(S); V.last = null; },
     reroll() { if (BX.reroll(S)) sound('shuffle'); },
     rerollBoss() { if (BX.rerollBoss(S)) sound('shuffle'); },
-    buy(d) { if (S.shop[d.i].t === 'up' && !S.shop[d.i].gold) V.picker = { i: +d.i, sel: new Set() }; else if (BX.buy(S, +d.i)) sound(S.shop[d.i].t === 'level' ? 'upgrade' : 'buy'); },
+    buy(d) { if (BX.buy(S, +d.i)) { V.picks.clear(); sound(S.dealt ? 'shuffle' : S.shop[d.i].t === 'level' ? 'upgrade' : 'buy'); } },
     pick(d) {
-      const { sel, i } = V.picker, id = +d.id, max = BX.UPGRADES_BY_ID[S.shop[i].id].pick;
+      const sel = V.picks, id = +d.id, max = BX.UPGRADES_BY_ID[S.dealt.id].pick;
       if (sel.has(id)) { sel.delete(id); sound('deselect'); } else { sound('select'); if (sel.size >= max) sel.delete([...sel][0]); sel.add(id); }
     },
     crystal() { if (BX.buyCrystal(S)) sound('upgrade'); },
     perk() { if (BX.buyPerk(S)) sound('upgrade'); },
     all() { menu(false); V.all = true; }, closeAll() { V.all = false; },
-    cancel() { V.picker = null; },
-    apply() { if (BX.buy(S, V.picker.i, [...V.picker.sel])) { V.picker = null; sound('upgrade'); } },
+    skipDeal() { BX.skipDeal(S); V.picks.clear(); },
+    apply() { if (BX.choose(S, [...V.picks])) { V.picks.clear(); sound('upgrade'); } },
     next() { BX.nextBoss(S); V.sel.clear(); sound('boss'); },
     tab(d) { V.tab = d.tab; },
     menu() { menu(); return false; },
@@ -446,7 +446,7 @@
     if (V.joker) { if (e.key === 'Escape') { V.joker = null; draw(); } return; }
     if (V.decks) { if (e.key === 'Escape') { V.decks = false; draw(); } return; }
     if (V.all) { if (e.key === 'Escape') { V.all = false; draw(); } return; }
-    if (V.picker) { if (e.key === 'Escape') { V.picker = null; draw(); } else if (onCard && e.key === 'Enter') act(e); return; }
+    if (S.dealt) { if (onCard && e.key === 'Enter') act(e); return; }   // Escape doesn't skip: it is paid for
     if (e.target.matches('button, select, summary') || S.phase !== 'play') return;
     if (V.anim) { if (e.key === 'Enter') ACTIONS.skip(); return; }
     const n = +e.key;
