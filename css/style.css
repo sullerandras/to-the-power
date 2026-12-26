@@ -8,7 +8,7 @@ html, body { height: 100%; margin: 0; }
 body { height: 100dvh; } /* without the part a phone's address bar covers */
 body {
   display: grid; grid-template-columns: 250px minmax(620px, 1fr) 330px; grid-template-rows: minmax(0, 1fr); overflow: hidden;
-  background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;
+  background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, "Segoe UI", Roboto, "Apple Color Emoji", sans-serif; font-variant-numeric: tabular-nums;
 }
 h1, h2, h3, p { margin: 0; }
 button, select { font: inherit; color: inherit; }
