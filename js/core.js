@@ -132,15 +132,17 @@
     const n1 = g[0] ? g[0].length : 0, n2 = g[1] ? g[1].length : 0;
 
     const flushCards = [0, 1, 2, 3].map(s => cards.filter(c => c.s === s)).find(x => x.length >= need) || null;
-    const have = new Set(cards.map(c => c.r));
-    if (have.has(14)) have.add(1);
-    let run = [], best = [];
-    for (let r = 1; r <= 14; r++) {
-      run = have.has(r) ? [...run, r] : [];
-      if (run.length >= best.length) best = run;
-    }
-    const straightCards = best.length >= need
-      ? cards.filter(c => best.includes(c.r) || (c.r === 14 && best.includes(1))) : null;
+    const straightIn = list => {
+      const have = new Set(list.map(c => c.r));
+      if (have.has(14)) have.add(1);
+      let run = [], best = [];
+      for (let r = 1; r <= 14; r++) {
+        run = have.has(r) ? [...run, r] : [];
+        if (run.length >= best.length) best = run;
+      }
+      return best.length >= need ? list.filter(c => best.includes(c.r) || (c.r === 14 && best.includes(1))) : null;
+    };
+    const straightCards = straightIn(cards);
 
     const has = { high: true };
     if (n1 >= 2) has.pair = true;
@@ -150,7 +152,7 @@
     if (flushCards) has.flush = true;
     if (n1 >= 3 && n2 >= 2) has.fullHouse = true;
     if (n1 >= 4) has.four = true;
-    if (straightCards && flushCards) has.straightFlush = true;
+    if (flushCards && straightIn(flushCards)) has.straightFlush = true;   // with Shortcut, a straight and a flush can be different cards
     if (n1 >= 5) has.five = true;
     if (has.fullHouse && flushCards) has.flushHouse = true;
     if (n1 >= 5 && flushCards) has.flushFive = true;

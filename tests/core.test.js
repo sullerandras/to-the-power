@@ -27,6 +27,14 @@ test('hand detection', () => {
   assert.equal(type('2s 3h 4c 5d', { four: true }), 'straight');
   assert.equal(type('2s 3h 4c 5d'), 'high');
 });
+test('with four-card hands, a straight flush needs a straight within the flush', () => {
+  const name = str => BX.handName(BX.evaluate(cs(str), { four: true }));
+  assert.equal(name('Ks 7s 6s 5c 4s'), 'Flush + Straight');
+  assert.equal(name('Ks 7s 6s 5s 4s'), 'Straight Flush');
+  assert.equal(name('8h 7s 6s 5s 4s'), 'Straight Flush');
+  assert.equal(name('As 2s 3s 4s'), 'Straight Flush');
+  assert.equal(BX.evaluate(cs('Ks 7s 6s 5c 4s'), { four: true }).scoring.length, 5);
+});
 test('only the right cards score', () => {
   assert.equal(BX.evaluate(cs('9s 9h 2c')).scoring.length, 2);
   assert.equal(BX.evaluate(cs('9s 9h 2c'), { allScore: true }).scoring.length, 3);
