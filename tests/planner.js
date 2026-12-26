@@ -93,6 +93,7 @@ function later(S, plan) {
   deck.slice(0, 2).forEach(c => { c.up.magnet = (c.up.magnet || 0) + 1; c.up.retrigger = (c.up.retrigger || 0) + 2 * DEPTH; c.up.mult = (c.up.mult || 0) + 8 * DEPTH; c.up.xmult = (c.up.xmult || 1) * 1.96 ** DEPTH; });
   const gone = new Set(deck.slice(keep)); L.deck = L.deck.filter(c => !gone.has(c));
   L.hands[LEVELS[plan.hand]].lv += 6;
+  L.deck.forEach(c => { if (c.up.grow) c.up.grown = Math.round(BX.addedChips(c) * c.up.grow ** 6) - (c.up.chips || 0); });
   L.jokers.forEach(j => (BX.joker(j.id).fx || []).forEach(f => { if (f.on === 'boss' && typeof f.do.grow === 'number') j.v += f.do.grow * 6; if (f.on === 'play' && f.do.grow) j.v += 12 * f.do.grow; if (f.on === 'discard' && f.do.grow) j.v += 25; if (f.on === 'card' && f.do.grow) j.v += 60 * f.do.grow; }));
   return L;
 }

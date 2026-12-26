@@ -158,7 +158,7 @@ test('gold cards cannot be played, upgraded or copied, and cost more each time',
   assert.equal(BX.choose(T, [g.id]), false);
 });
 test('Duplicate costs more for a card with more upgrades', () => {
-  const T = shopWith(30), king = C('Kh', { chips: 105, grow: 5, mult: 12, xmult: 1.4 ** 4, retrigger: 2, magnet: 1 }), plain = C('2c');
+  const T = shopWith(30), king = C('Kh', { chips: 105, grow: 1.4, mult: 12, xmult: 1.4 ** 4, retrigger: 2, magnet: 1 }), plain = C('2c');
   T.deck.push(king, plain);
   const offer = () => { T.shop = [{ t: 'up', id: 'copy', cost: 5 }]; assert.ok(BX.buy(T, 0)); T.dealt.cards = [king.id, plain.id]; };
   offer(); assert.equal(BX.upgradeValue(king), 52);     // 3 × 1.5 + 2 + 3 × 1.5 + 4 × 6 + 2 × 6 + 5
@@ -197,12 +197,28 @@ test('Tip Jar rolls once per card, whatever the retriggers', () => {
 test('old $ badges pay once, whatever the retriggers', () => {
   assert.equal(BX.scoreHand(run(), [C('9s', { money: 2, retrigger: 5 })], []).money, 2);
 });
-test('growth upgrade is permanent, previews change nothing', () => {
-  const S = run(['snowball']), c = C('9s', { grow: 5 });
+test('Growth: added chips grow once per boss for good, dry scoring changes nothing', () => {
+  const S = run(['snowball']), c = C('9s', { chips: 30, retrigger: 2 });
+  BX.UPGRADES_BY_ID.grow.apply(c, S);
   BX.scoreHand(S, [c], [], true);
-  assert.deepEqual([c.up.chips, S.jokers[0].v], [undefined, 0]);
-  BX.scoreHand(S, [c], []);
-  assert.deepEqual([c.up.chips, S.jokers[0].v], [5, 1]);
+  assert.deepEqual([BX.addedChips(c), S.jokers[0].v], [50, 0]);
+  assert.equal(BX.scoreHand(S, [c], []).chips, String(5 + 3 * (9 + 70)));   // High Card, then three times
+  assert.deepEqual([BX.addedChips(c), c.up.chips, S.jokers[0].v], [70, 30, 1]);
+  BX.scoreHand(S, [c], []); assert.equal(BX.addedChips(c), 70);                  // same boss
+  S.boss.n++; BX.scoreHand(S, [c], []); assert.equal(BX.addedChips(c), 98);
+  BX.UPGRADES_BY_ID.grow.apply(c, S); assert.equal(+c.up.grow.toFixed(4), 1.96); // a second one: +20, and ×1.4 again
+  assert.equal(BX.addedChips(c), 118);
+  S.boss.n++; S.boss.id = 'eclipse'; BX.scoreHand(S, [c], []); assert.equal(BX.addedChips(c), 118);   // disabled by the boss
+});
+test('grown chips count for the price of a copy, but slowly', () => {
+  const c = C('9s'); BX.UPGRADES_BY_ID.grow.apply(c);
+  assert.equal(BX.upgradeCount(c), 1); assert.equal(BX.upgradeValue(c), 2);
+  c.up.grown = 20 * 1.4 ** 15; assert.equal(BX.upgradeCount(c), 16); assert.equal(BX.upgradeValue(c), 32);
+});
+test('Growth from older saved runs becomes the new one, once', () => {
+  const S = run(); S.deck[0].up = { grow: 10, chips: 45 };
+  BX.updateRun(S); BX.updateRun(S);
+  assert.deepEqual([S.deck[0].up.chips, S.deck[0].up.grown, +S.deck[0].up.grow.toFixed(4)], [45, 40, 1.96]);
 });
 test('jokers: order matters, mirror copies, exp jokers', () => {
   assert.equal(score(run(['clown', 'bond']), cs('9s 9h')), String(28 * 14));
@@ -440,7 +456,7 @@ test('offline play saves every file the game uses', () => {
 });
 
 test('the preview is exactly the score you get, and changes nothing', () => {
-  const ups = () => ({ grow: 5, retrigger: 2, xmult: 1.4, mult: 4, exp: 0.03, mentor: 1, held: 1.3 });
+  const ups = () => ({ grow: 1.4, grown: 20, retrigger: 2, xmult: 1.4, mult: 4, exp: 0.03, mentor: 1, held: 1.3 });
   for (const b of BX.BOSSES) for (const j of [...BX.JOKERS.map(x => x.id), null]) for (const plays of [4, 1]) {
     const S = run(j ? ['mirror', j, 'tips'] : [], b.id); S.plays = plays; S.money = 23; S.target = B.fromLog(500);
     S.hand.forEach((id, i) => { if (i % 2) Object.assign(BX.card(S, id).up, ups()); });

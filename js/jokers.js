@@ -21,7 +21,7 @@
   'use strict';
   const [SPADE, HEART, CLUB, DIAMOND] = [0, 1, 2, 3];
   const FACES = [11, 12, 13];
-  const kinds = c => Object.keys(c.up).filter(k => c.up[k]).length;
+  const kinds = c => Object.keys(c.up).filter(k => c.up[k] && k !== 'grown').length;
 
   BX.RARITIES = {
     common: { name: 'Common', cost: 5, weight: 62 },
@@ -69,7 +69,7 @@
     { id: 'pockets', name: 'Deep Pockets', text: '+1 hand size', mods: { handSize: 1 } },
     { id: 'workhorse', name: 'Workhorse', text: '+1 play', mods: { plays: 1 } },
     { id: 'snowball', name: 'Snowball', text: 'Gains +1 mult for each hand you play while you have it', v: 0, fx: [{ on: 'play', do: { grow: 1 } }, { on: 'hand', do: { mult: 'v' } }] },
-    { id: 'mason', name: 'Stonemason', text: 'Gains +2 chips for each card scored while you have it', v: 0, fx: [{ on: 'card', do: { grow: 2 } }, { on: 'hand', do: { chips: 'v' } }] },
+    { id: 'mason', name: 'Stonemason', text: 'Gains +5 chips for each card scored while you have it', v: 0, fx: [{ on: 'card', do: { grow: 5 } }, { on: 'hand', do: { chips: 'v' } }] },
     { id: 'shark', name: 'Loan Shark', text: '+2 mult for every $5 you have', now: loan, fx: [{ on: 'hand', do: { mult: x => loan(x.S) } }] },
     { id: 'blacktie', name: 'Black Tie', text: '×2 mult if every played card is ♠ or ♣', fx: [{ on: 'hand', if: { allSuits: [SPADE, CLUB] }, do: { xmult: 2 } }] },
     { id: 'redcarpet', name: 'Red Carpet', text: '×2 mult if every played card is ♥ or ♦', fx: [{ on: 'hand', if: { allSuits: [HEART, DIAMOND] }, do: { xmult: 2 } }] },

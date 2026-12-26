@@ -86,6 +86,7 @@
   BX.rankName = r => ({ 11: 'J', 12: 'Q', 13: 'K', 14: 'A' }[r] || String(r));
   BX.cardName = c => (c.gold ? `$${c.gold} gold card` : BX.rankName(c.r) + BX.SUITS[c.s]);
   BX.rankChips = r => (r === 14 ? 11 : Math.min(r, 10));
+  BX.addedChips = c => (c.up.chips || 0) + (c.up.grown || 0);   // from Chip Stamps, and from Growth
 
   /* ---------- Hand types: chips/mult, gain per level, and the types always inside it ----------
      A hand scores the sum of every type it contains, so each type holds only what it adds to those. */
@@ -301,10 +302,14 @@
         const x = { S, src, ev, played, held, card, index, dry };
         if (fx.on === 'retrigger' && passes(fx.if, x)) times += value(fx.do.times, x) * n;
       }));
+      if (up.grow && !dry && card.grew !== S.boss.n) {   // Growth: once per boss, so retriggers and extra hands don't speed it up
+        const b = BX.addedChips(card), t = Math.round(b * up.grow);
+        up.grown = (up.grown || 0) + t - b; card.grew = S.boss.n;
+        step(who, 'grow', 'chips grow', b, t);
+      }
       for (let t = 0; t < times; t++) {   // $ badges (no longer sold, but in older runs) pay only the first time
         if (t) { retriggers++; step(who, 'note', `retrigger ${t}`, '', ''); }
-        if (up.grow && !dry) up.chips = (up.chips || 0) + up.grow;
-        apply({ chips: BX.rankChips(card.r) + (up.chips || 0), mult: up.mult, xmult: up.xmult, exp: up.exp, money: t ? 0 : up.money }, {}, who);
+        apply({ chips: BX.rankChips(card.r) + BX.addedChips(card), mult: up.mult, xmult: up.xmult, exp: up.exp, money: t ? 0 : up.money }, {}, who);
         fire('card', { card, index, trigger: t });
       }
     });

@@ -490,6 +490,7 @@
   if (saved && saved.version === 1) S = saved; else newRun();
   // Negative jokers existed for a short while: each becomes an extra slot.
   S.jokers.filter(j => j.neg).forEach(j => { delete j.neg; S.perks.slot = BX.perkCount(S, 'slot') + 1; });
+  BX.updateRun(S);
   if (S.phase === 'shop' && !S.special) BX.offerPerk(S);   // saved in a shop from before each had one
   if (S.shop) S.shop = S.shop.filter(o => o.id !== 'money');   // Gilding is no longer sold
   if (S.sort === 'manual') BX.sortHand(S, 'suit');   // runs saved before dragging stopped switching sorting off

@@ -58,11 +58,11 @@
 
   // Gold cards: { gold: dollars, r: 0, s: 4, up: {} }. They sort last and can't be played or upgraded.
   BX.goldText = what => `If left in hand when you play, ${what} pays and is discarded${BX.RULES.goldDiscards ? ', together with your strongest card left in hand' : ''}`;
-  // Used by gold cards: the most upgrades, then the highest rank. Chips from Growth count too, 30 as one upgrade.
-  const UNIT = { chips: 30, mult: 4, grow: 5, money: 1, retrigger: 1, magnet: 1, mentor: 1, exp: 0.03 }, FACTOR = { xmult: 1.4, held: 1.3 };
-  const counts = c => Object.entries(c.up).map(([k, v]) => [k, v ? Math.floor((FACTOR[k] ? Math.log(v) / Math.log(FACTOR[k]) : v / UNIT[k]) + 1e-6) : 0]);
+  // Used by gold cards: the most upgrades, then the highest rank. What Growth has added counts too: about one upgrade for each time it grew.
+  const UNIT = { chips: 30, mult: 4, money: 1, retrigger: 1, magnet: 1, mentor: 1, exp: 0.03 }, FACTOR = { xmult: 1.4, held: 1.3, grow: 1.4, grown: 1.4 }, GROWTH = 20;
+  const counts = c => Object.entries(c.up).map(([k, v]) => [k, v ? Math.floor((FACTOR[k] ? Math.log(k === 'grown' ? v / GROWTH : v) / Math.log(FACTOR[k]) : v / UNIT[k]) + 1e-6) : 0]);
   BX.upgradeCount = c => counts(c).reduce((n, [, x]) => n + x, 0);
-  // What the upgrades on a card cost in the shop, per card. The old $ badge is no longer sold; it was $4 for two cards.
+  // What the upgrades on a card cost in the shop, per card. $2 for each time Growth grew, and for the old $ badge, which is no longer sold.
   BX.upgradeValue = c => counts(c).reduce((n, [k, x]) => { const u = BX.UPGRADES_BY_ID[k]; return n + x * (u ? u.cost / u.pick : 2); }, 0);
   BX.byStrength = (a, b) => BX.upgradeCount(b) - BX.upgradeCount(a) || b.r - a.r;
 
@@ -73,7 +73,8 @@
   BX.UPGRADES = [
     { id: 'chips', icon: '+30', kind: 'chips', name: 'Chip Stamp', text: '+30 chips when scored', pick: 2, cost: 3, weight: 10, apply: add('chips', 30) },
     { id: 'mult', icon: '+4', kind: 'mult', name: 'Mult Stamp', text: '+4 mult when scored', pick: 2, cost: 3, weight: 10, apply: add('mult', 4) },
-    { id: 'grow', icon: '+5↑', kind: 'chips', name: 'Growth', text: 'Gains +5 chips for good each time it scores', pick: 2, cost: 4, weight: 6, apply: add('grow', 5) },
+    { id: 'grow', icon: '×1.4↑', kind: 'chips', name: 'Growth', text: `+${GROWTH} chips when scored. The first time the card scores in each boss, its added chips grow ×1.4 for good`, pick: 2, cost: 4, weight: 6,
+      apply: c => { add('grown', GROWTH)(c); times('grow', FACTOR.grow)(c); } },
     // pick 0: nothing to choose. Its value and price are set when the shop is stocked, see BX.goldCost.
     { id: 'gold', icon: '$', kind: 'money', name: 'Gold Card', text: BX.goldText('it'), pick: 0, weight: 6 },
     { id: 'xmult', icon: '×1.4', kind: 'mult', name: 'Crystal', text: '×1.4 mult when scored', pick: 1, cost: 6, weight: 6, apply: times('xmult', 1.4) },
@@ -89,6 +90,12 @@
     { id: 'rank', icon: 'A↑', kind: 'note', name: 'Promotion', text: 'Raise rank by 1 (Ace becomes 2)', pick: 2, cost: 3, weight: 5, apply: c => { c.r = c.r === 14 ? 2 : c.r + 1; } },
     ...BX.SUITS.map((s, i) => ({ id: 'suit' + i, icon: s, kind: 'suit' + i, name: `${BX.SUIT_NAMES[i]} Dye`, text: `Change suit to ${s}`, pick: 3, cost: 3, weight: 2, apply: c => { c.s = i; } })),
   ];
+  // Growth in runs saved before version 19 was +5 chips per score (up.grow: 5, 10...). Each one becomes a new Growth.
+  BX.updateRun = S => S.deck.forEach(c => {
+    if (!Number.isInteger(c.up.grow)) return;
+    const n = c.up.grow / 5; delete c.up.grow;
+    for (let i = 0; i < n; i++) BX.UPGRADES_BY_ID.grow.apply(c);
+  });
   BX.UPGRADES_BY_ID = Object.fromEntries(BX.UPGRADES.map(u => [u.id, u]));
 
   /* Permanent upgrades: each shop offers one at random, and it lasts for the rest of the run. S.perks counts them.
@@ -111,8 +118,9 @@
   BX.badges = c => {
     if (c.gold) return [{ kind: 'money', short: `$${c.gold}`, long: `${BX.goldText('it')}. Can't be played` }];
     const u = c.up, n = BX.num, out = [];
-    if (u.chips) out.push({ kind: 'chips', short: `+${n(u.chips)}`, long: `+${n(u.chips)} chips when scored` });
-    if (u.grow) out.push({ kind: 'chips', short: `${n(u.grow)}↑`, long: `Gains +${n(u.grow)} chips for good each time it scores` });
+    const added = BX.addedChips(c);
+    if (added) out.push({ kind: 'chips', short: `+${n(added)}`, long: `+${n(added)} chips when scored` });
+    if (u.grow) out.push({ kind: 'chips', short: `×${+u.grow.toFixed(2)}↑`, long: `The first time it scores in each boss, its added chips grow ×${n(u.grow)} for good` });
     if (u.mult) out.push({ kind: 'mult', short: `+${n(u.mult)}`, long: `+${n(u.mult)} mult when scored` });
     if (u.xmult) out.push({ kind: 'mult', short: `×${+u.xmult.toFixed(2)}`, long: `×${n(u.xmult)} mult when scored` });
     if (u.exp) out.push({ kind: 'exp', short: `^+${n(u.exp)}`, long: `+${n(u.exp)} exp when scored` });
