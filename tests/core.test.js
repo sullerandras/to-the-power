@@ -317,6 +317,18 @@ test('a shop has 2 jokers and 2 different other offers, and rerolls change only 
   }
   assert.deepEqual([...kinds].sort(), ['level,level', 'level,up', 'up,up']);
 });
+test('a reroll never brings back the unsold jokers it replaces, but a bought one can come again', () => {
+  const S = shopWith(1e9), jokers = () => S.shop.filter(o => o.t === 'joker').map(o => o.id);
+  let again = 0;
+  for (let i = 0; i < 3000; i++) {
+    const [bought, unsold] = jokers();
+    S.shop.find(o => o.id === bought).sold = true;
+    S.rerolls = 0; assert.ok(BX.reroll(S));
+    assert.equal(jokers().length, 2); assert.ok(!jokers().includes(unsold));
+    if (jokers().includes(bought)) again++;
+  }
+  assert.ok(again > 0);
+});
 test('Specialist: every shop also offers levels for the most played hand, without repeats', () => {
   for (let seed = 1; seed < 200; seed++) {
     const S = BX.newRun(seed);

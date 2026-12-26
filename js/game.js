@@ -185,13 +185,15 @@
   BX.jokerCost = (S, id) => { const have = ownedJoker(S, id); return BX.joker(id).cost * (have ? BX.copies(have) + 1 : 1); };
   // Jokers you have can come again: buying one adds a copy to it.
   // stay: offers that are in the shop already, so they don't come up a second time.
-  function stockJokers(S, stay) {
+  // gone: unsold offers that a reroll just removed; they don't come straight back, unless nothing else is left.
+  function stockJokers(S, stay, gone = []) {
     const out = [], weight = j => (ownedJoker(S, j.id) ? RULES.ownedWeight : 1);
     for (let i = 0; i < RULES.shopJokers + BX.perkCount(S, 'jokers'); i++) {
       const rarity = BX.pickWeighted(S, Object.keys(BX.RARITIES), r => BX.RARITIES[r].weight);
       const pool = BX.JOKERS.filter(j => j.rarity === rarity && ![...stay, ...out].some(o => o.id === j.id) && !(j.single && ownedJoker(S, j.id)));
       if (!pool.length) continue;
-      out.push({ t: 'joker', id: BX.pickWeighted(S, pool, weight).id });
+      const fresh = pool.filter(j => !gone.some(o => o.id === j.id));
+      out.push({ t: 'joker', id: BX.pickWeighted(S, fresh.length ? fresh : pool, weight).id });
     }
     return out;
   }
@@ -224,8 +226,8 @@
     const cost = BX.rerollCost(S);
     if (S.phase !== 'shop' || (cost && S.money < cost)) return false;   // a free reroll works in debt too
     S.money -= cost; S.rerolls++;
-    const stay = S.shop.filter(o => o.t === 'joker' && !o.sold && (o.reserved || o.kept));
-    S.shop = [...stay, ...stockJokers(S, stay), ...S.shop.filter(o => o.t !== 'joker')];
+    const unsold = S.shop.filter(o => o.t === 'joker' && !o.sold), stay = unsold.filter(o => o.reserved || o.kept);
+    S.shop = [...stay, ...stockJokers(S, stay, unsold), ...S.shop.filter(o => o.t !== 'joker')];
     return true;
   };
 
