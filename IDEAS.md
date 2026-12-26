@@ -43,6 +43,22 @@ Open questions:
 - Does it count as a joker for Crowd Pleaser, Mirror and The Hush?
 - What happens to Old Flame's Slow Burn: does it move out of the joker slots, and can it still get copies?
 
+## Joker sets (version 14): first simulations
+Planning players, 100-150 runs, stopped at boss 40:
+
+| | Mean bosses beaten |
+|---|---|
+| Without sets | 14.0 |
+| With sets | 16.2 |
+| With sets and steeper targets, `[2.3, 0.09, 0.0035, 0.12, 1.195]` | 14.0 |
+
+- The Show is by far the easiest: 47 of 100 runs ended with 3 or more of it, against 6 for The School and 1 for The Climbers. Four of its six jokers are common, and its bonus has no condition.
+- The Climbers hardly get used. The players seldom go for straights, so this says little about a person who does.
+- Weaker Show (×1.5, ×2.5, ×4) and stronger Climbers (×4, ×8, then +0.3 exp): 21 runs with 3 or more of The Show, but still only 4 with The Climbers. Mean 15.1.
+- Weak jokers did become useful: a first Class Clown in bosses 5-12 went from being worth $0 to $26, Encore from -$3 to $26.
+
+Ideas for later: Dawn (♥ and ♦ count as the same suit) and Dusk (♠ and ♣), Stepping Stones (straights may skip one rank between cards), a wild card upgrade.
+
 ## Not built yet
 Prices and shop:
 - The reroll price never resets, it keeps going up through the whole run.

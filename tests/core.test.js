@@ -209,7 +209,7 @@ test('jokers: order matters, mirror copies, exp jokers', () => {
   assert.equal(score(run(['bond', 'clown']), cs('9s 9h')), String(28 * 9));
   assert.equal(score(run(['mirror', 'clown']), cs('9s 9h')), String(28 * 12));
   assert.equal(BX.scoreHand(run(['mirror']), cs('9s'), []).mult, '1');
-  assert.equal(BX.scoreHand(run(['theorem', 'intern']), cs('9s'), []).exp, '1.4');
+  assert.equal(BX.scoreHand(run(['theorem', 'intern']), cs('9s'), []).exp, '1.5');   // 0.3 + 0.1, and 0.1 from their set
 });
 test('bosses change scoring', () => {
   assert.equal(score(run([], 'eclipse'), cs('9s 9h')), '38');       // spade gives nothing
@@ -485,6 +485,23 @@ test('jokers you have come up again more often, except those that are only on or
   const count = { clown: 0, pebble: 0, shortcut: 0 }, S = shopWith(1e9, ['clown', 'shortcut']);
   for (let i = 0; i < 4000; i++) { S.rerolls = 0; BX.reroll(S); const ids = S.shop.filter(o => o.t === 'joker').map(o => o.id); assert.notEqual(ids[0], ids[1]); ids.forEach(id => { if (id in count) count[id]++; }); }
   assert.equal(count.shortcut, 0); assert.ok(count.clown > 2.5 * count.pebble, JSON.stringify(count));
+});
+test('sets: a bonus for different jokers of one set, stronger with extra copies', () => {
+  const get = (jokers, k, cards = '9s 9h', n = [], boss) => { const S = run(jokers, boss); S.jokers.forEach((j, i) => { j.n = n[i] || 1; }); return BX.scoreHand(S, cs(cards), [])[k]; };
+  assert.equal(get(['clown'], 'mult'), '7');
+  assert.equal(get(['clown', 'twins'], 'mult'), '30');                          // (2 + 5 + 8) × 2
+  assert.equal(get(['clown', 'twins', 'triplets'], 'mult'), '60');
+  assert.equal(get(['clown', 'twins', 'triplets', 'finale'], 'exp'), '1.2');
+  assert.equal(get(['clown', 'twins'], 'mult', '9s 9h', [2]), '48');             // (2 + 10 + 8) × 2.4
+  assert.equal(get(['clown', 'twins'], 'mult', '9s 9h', [], 'hush'), '10');      // the disabled joker doesn't count
+  assert.equal(get(['mirror', 'clown'], 'mult'), '12');                         // nor does a copied one
+  assert.equal(get(['ladder', 'workhorse'], 'mult', '2s 3h 4c 5d 6s'), '12'); assert.equal(get(['ladder', 'workhorse'], 'mult'), '2');
+  assert.equal(get(['level', 'intern'], 'exp', '9s 9h', [1, 2]), '1.32');       // 0.2 + 0.1 × 1.2
+  const all = BX.SETS.flatMap(s => s.members); assert.equal(new Set(all).size, all.length); all.forEach(id => assert.ok(BX.joker(id), id));
+  const S = run(['clown', 'twins']); S.jokers[0].n = 2;
+  assert.equal(BX.setProgress(S, 'clown'), 'The Show 2/4: ×2.4 mult. With 3: ×4.8 mult');
+  assert.match(BX.setText(S, 'encore'), /^The Show \(you have 2\)\. 2 different jokers: ×2 mult; 3: ×4 mult; 4: ×4 mult and \+0\.2 exp\. \+20% for each extra copy$/);
+  assert.equal(BX.setProgress(S, 'pebble'), '');
 });
 test('Ouroboros grows only by the retriggers of the play that beats the boss', () => {
   const S = deal(run(['echo', 'ouroboros']), cs('9s 9h 8s 8h 2c 3d 4s 6h')), [, j] = S.jokers; j.v = 0.1;

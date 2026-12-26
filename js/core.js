@@ -10,6 +10,7 @@
     rewardEvery: 4, reward: 6, interestPer: 5, interestMax: 5, reroll: 4, bossReroll: 10, minDeck: 10,
     goldPrice: { 2: 2, 3: 3, 4: 4 }, goldRise: 1, goldDiscards: true, copyShare: 0.5,   // copyShare: part of the value of a card's upgrades that Duplicate costs on top of its price. goldPrice: price by what the gold card pays, and how much more after each one bought
     ownedWeight: 4,   // a joker you have is this many times as likely in the shop as another of its rarity
+    setCopy: 0.2,     // each extra copy of a joker makes the bonus of its set this much stronger
     shopJokers: 2, shopOffers: 2,   // a shop has this many jokers, and this many other offers: each a hand level or a card upgrade, at random
     crystalChance: 1 / 3, crystalCost: 10, crystalRise: 2,   // Crystal Ball: how often a shop has it, and its price, which rises with each one bought
     unlockAt: 15,   // bosses to beat with a deck to unlock the next one
@@ -184,6 +185,15 @@
       return { inst, src, def: BX.joker(src.id), copy: k !== i, times: times * BX.copies(src) };
     }).filter(Boolean);
   };
+  // How far a set is, and its bonus or null. Only active jokers count, and what a Mirror copies doesn't.
+  // count: different jokers. boost: how much stronger extra copies make the bonus.
+  BX.boosted = (bonus, boost) => Object.fromEntries(Object.entries(bonus).map(([k, v]) => [k, round4(v * boost)]));
+  BX.setState = (S, set, active = BX.activeJokers(S)) => {
+    const mine = active.filter(a => !a.copy && set.members.includes(a.def.id)), count = mine.length;
+    const boost = 1 + RULES.setCopy * mine.reduce((n, a) => n + BX.copies(a.inst) - 1, 0);
+    const tier = Object.keys(set.tiers).map(Number).filter(n => n <= count).pop();
+    return { count, boost, bonus: tier ? BX.boosted(set.tiers[tier], boost) : null };
+  };
   // Passive rule changes from the deck, jokers and the boss, added together.
   BX.mods = S => {
     const out = {};
@@ -304,6 +314,10 @@
       fire('held', { card });
     });
     fire('hand', {});
+    BX.SETS.forEach(set => {
+      const { count, bonus } = BX.setState(S, set, jokers);
+      if (bonus && passes(set.if, { S, ev, played, held })) apply(bonus, {}, { id: 'set-' + set.id, name: `${set.name} (${count} jokers)` });
+    });
 
     let score = B.floor(B.mul(chips, B.pow(mult, exp)));
     const repeated = boss.noRepeat && S.usedTypes.includes(BX.handKey(ev));

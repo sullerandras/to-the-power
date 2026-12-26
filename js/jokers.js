@@ -102,9 +102,35 @@
     { id: 'polymath', name: 'Polymath', text: 'Each scoring card with 2 or more kinds of upgrade gives +0.08 exp', fx: [{ on: 'card', if: { test: x => kinds(x.card) >= 2 }, do: { exp: 0.08 } }] },
   ];
 
+  /* Sets: having several different jokers of one set gives a bonus, once per hand, after all jokers.
+     tiers: the bonus by number of jokers; the highest one reached counts, not their sum. if, when: a condition, and its wording.
+     Every extra copy of a member makes the bonus stronger, by RULES.setCopy. */
+  BX.SETS = [
+    { id: 'show', name: 'The Show', members: ['clown', 'crowd', 'twins', 'triplets', 'encore', 'finale'],
+      tiers: { 2: { xmult: 2 }, 3: { xmult: 4 }, 4: { xmult: 4, exp: 0.2 } } },
+    { id: 'climbers', name: 'The Climbers', members: ['ladder', 'shortcut', 'throttle', 'pilot', 'workhorse'], if: { has: 'straight' }, when: ' on straights',
+      tiers: { 2: { xmult: 3 }, 3: { xmult: 6 }, 4: { xmult: 6, exp: 0.2 } } },
+    { id: 'school', name: 'The School', members: ['level', 'student', 'intern', 'professor', 'polymath', 'theorem'],
+      tiers: { 2: { exp: 0.1 }, 3: { exp: 0.25 }, 4: { exp: 0.5 } } },
+  ];
+  BX.setOf = id => BX.SETS.find(s => s.members.includes(id));
+
   BX.JOKERS = Object.entries({ common, uncommon, rare, legendary })
     .flatMap(([rarity, list]) => list.map(j => ({ ...j, rarity, single: Object.values(j.mods || {}).includes(true), cost: j.cost || BX.RARITIES[rarity].cost })));
   BX.JOKERS_BY_ID = Object.fromEntries(BX.JOKERS.map(j => [j.id, j]));
+  const bonusText = (set, bonus) => [bonus.xmult && `×${BX.num(bonus.xmult)} mult`, bonus.exp && `+${BX.num(bonus.exp)} exp`].filter(Boolean).join(' and ') + (set.when || '');
+  // For a joker you have: how far its set is, what it gives now and what the next joker of it would bring.
+  BX.setProgress = (S, id) => {
+    const set = BX.setOf(id); if (!set) return '';
+    const { count, bonus, boost } = BX.setState(S, set), sizes = Object.keys(set.tiers).map(Number), max = Math.max(...sizes), next = sizes.find(n => n > count);
+    return `${set.name} ${Math.min(count, max)}/${max}` + (bonus ? `: ${bonusText(set, bonus)}` : '') + (next ? `. With ${next}: ${bonusText(set, BX.boosted(set.tiers[next], boost))}` : '');
+  };
+  // The whole set, for the shop and the list of all jokers.
+  BX.setText = (S, id) => {
+    const set = BX.setOf(id); if (!set) return '';
+    const have = S.jokers.filter(j => set.members.includes(j.id)).length;
+    return `${set.name} (you have ${have}). ${Object.entries(set.tiers).map(([n, b]) => `${n} different jokers: ${bonusText(set, b)}`).join('; ').replace(/(; \d) different jokers/g, '$1')}. +${BX.RULES.setCopy * 100}% for each extra copy`;
+  };
   // Pass the stored value (and copies, and the run) for an owned joker; leave them out in the shop.
   BX.jokerText = (def, v, n = 1, S) => {
     if (v === undefined) return def.shopText || def.text;

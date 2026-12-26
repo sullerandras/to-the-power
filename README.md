@@ -17,6 +17,7 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 ## Changing the game
 - **Rules and balance:** `RULES` at the top of `js/core.js` (e.g. `expEvery: 10`, boss targets, prices of levels).
 - **Jokers:** add an entry to `js/jokers.js`; the options are described at the top of that file.
+- **Joker sets:** `BX.SETS` in `js/jokers.js`; `setCopy` in `RULES` is what extra copies add.
 - **Decks, bosses, card upgrades and permanent upgrades (with their prices):** `js/content.js`.
 - **Sounds:** `js/sound.js`. They are made from tones and noise in the browser, so there are no audio files.
 - **Pictures:** replace any file in `assets/`. `node tools/make-art.js` draws the missing ones; `--force` redraws all of them, including ones you replaced.
@@ -42,6 +43,7 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 - A Mentor card gives its levels once per draw: it is discarded after the play, and each Mentor card raises only one random type of the played hand. Before, two of them could give 64 levels per boss, and slow play with junk hands paid best. If it is still too strong: a higher price for each Mentor already on the card.
 - A shop has 2 jokers and 2 other offers, each a random hand level or card upgrade. Rerolls change only the jokers, so what a shop sells is limited and finding a Duplicate or Shredder is an event. In exchange the targets climb slowly enough that you can skip offers you don't like.
 - Jokers you have can come again (`ownedWeight` in `RULES` makes them more likely). Another copy needs no slot, costs its base price times the number of copies you will have, and makes the joker count one more time: added numbers are multiplied, ×2 mult becomes ×4, then ×8. A growing joker grows as before and its total is multiplied, so upgrading an old one pays best. Mirror's copies multiply with those of the joker it copies. Jokers that are only on or off (Shortcut, Group Photo) come once.
+- Sets: 2, 3 or 4 different jokers of the same set give a bonus that replaces the smaller one, so weak jokers stay useful. A set has more members than it needs, so that you build around what the shop offers and not towards one exact combination. Extra copies don't fill the set, but each makes its bonus 20% stronger. Only active jokers count: The Hush can break a set, and Mirror doesn't join one. There is no flush set, because flushes are strong enough.
 - Targets climb faster since jokers can have copies.
 - Duplicate is meant to be rare (about 1 shop in 16), because it is very strong.
 - Each shop offers one random permanent upgrade, which rerolls don't change. All of them in every shop was too easy.

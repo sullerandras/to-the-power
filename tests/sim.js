@@ -28,6 +28,8 @@ function junk(S) {   // chase whichever is closer: a flush or matching ranks
   return cards.filter(c => !c.gold && !keep.includes(c)).sort((a, b) => a.r - b.r).slice(0, 5).map(c => c.id);
 }
 const RANK = { common: 1, uncommon: 2, rare: 4, legendary: 9 };
+// Jokers that share a set with others you have are worth more.
+const worth = (S, id) => RANK[BX.joker(id).rarity] + (BX.setOf(id) ? S.jokers.filter(j => j.id !== id && BX.setOf(j.id) === BX.setOf(id)).length : 0);
 function shop(S) {
   for (let r = 0; r < 4; r++) {
     const fav = Object.keys(S.hands).sort((a, b) => S.hands[b].played - S.hands[a].played).slice(0, 2).flatMap(t => [t, ...BX.HANDS[t].inside]).filter(t => !FLUSH || t === 'flush');
@@ -36,8 +38,8 @@ function shop(S) {
       if (S.money < BX.offerCost(S, o)) continue;
       if (o.t === 'joker') {
         if (BX.freeSlots(S) <= 0 && !BX.ownedJoker(S, o.id)) {
-          const worst = S.jokers.filter(j => !j.fixed).sort((a, b) => RANK[BX.joker(a.id).rarity] - RANK[BX.joker(b.id).rarity])[0];
-          if (worst && RANK[BX.joker(worst.id).rarity] < RANK[BX.joker(o.id).rarity]) BX.sell(S, worst.uid);
+          const worst = S.jokers.filter(j => !j.fixed).sort((a, b) => worth(S, a.id) - worth(S, b.id))[0];
+          if (worst && worth(S, worst.id) < worth(S, o.id)) BX.sell(S, worst.uid);
         }
         BX.buy(S, i);
       } else if (o.t === 'level' && fav.includes(o.id)) BX.buy(S, i);

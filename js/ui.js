@@ -71,6 +71,7 @@
     const d = BX.joker(j.id), copying = d.copyRight ? BX.activeJokers(S).find(a => a.inst.uid === j.uid) : null;
     return BX.jokerText(d, j.v, BX.copies(j), S) + (d.copyRight ? ` (${copying && copying.def.fx ? `now ${copying.def.name}` : 'nothing to copy now'})` : '');
   };
+  const setLine = text => (text ? `<span class="set">${text}</span>` : '');
   const copiesBadge = j => (BX.copies(j) > 1 ? `<b class="copies" aria-hidden="true" title="${BX.copies(j)} copies">×${BX.copies(j)}</b>` : '');
   const jokerTools = (j, i, dis) => {
     const name = BX.joker(j.id).name;
@@ -80,16 +81,16 @@
   };
   function drawJokers() {
     const jokers = V.anim ? V.anim.jokers : S.jokers;
-    const active = new Set(BX.activeJokers(S).map(a => a.inst.uid));
+    const active = new Set(BX.activeJokers(S).map(a => a.inst.uid)), setId = j => (active.has(j.uid) && BX.setOf(j.id) ? `data-set="set-${BX.setOf(j.id).id}"` : '');
     const count = S.jokers.length + Math.max(0, BX.freeSlots(S));
     $('jokers').style.setProperty('--slots', count);
     $('jokers').innerHTML = Array.from({ length: count }, (_, i) => {
       const j = jokers[i];
       if (!j) return '<div class="joker empty">Joker slot</div>';
       const d = BX.joker(j.id), dis = V.anim ? 'disabled' : '';
-      return `<div class="joker ${active.has(j.uid) ? '' : 'muted'}" data-id="${j.uid}" ${V.anim ? '' : 'data-list="jokers"'}><div class="pop"></div>
+      return `<div class="joker ${active.has(j.uid) ? '' : 'muted'}" data-id="${j.uid}" ${setId(j)} ${V.anim ? '' : 'data-list="jokers"'}><div class="pop"></div>
         <img src="assets/jokers/${d.id}.svg" alt="" draggable="false">${copiesBadge(j)}<h3 class="${d.rarity}">${d.name}</h3>
-        <p>${jokerInfo(j)}</p>
+        <p>${jokerInfo(j)}${setLine(BX.setProgress(S, j.id))}</p>
         ${jokerTools(j, i, dis)}
         <div class="peek compact" role="button" tabindex="0" data-act="joker" data-uid="${j.uid}" title="${d.name}" aria-label="${d.name}${BX.copies(j) > 1 ? `, ${BX.copies(j)} copies` : ''}: details"></div></div>`;
     }).join('');
@@ -190,7 +191,7 @@
     const keptHTML = o => (o.kept && !o.sold ? '<span class="kept">Reserved, last chance</span>' : '');
     const offer = (o, i) => {
       let pic, name, sub = '', text;
-      if (o.t === 'joker') { const d = BX.joker(o.id); pic = `<img src="assets/jokers/${d.id}.svg" alt="">`; name = d.name; sub = `<span class="rarity ${d.rarity}">${BX.RARITIES[d.rarity].name}</span>`; const have = BX.ownedJoker(S, o.id); text = BX.jokerText(d, have && have.v); if (have) text = `<b class="money">${o.sold ? `You have ${BX.copies(have)}` : `Upgrade: copy ${BX.copies(have) + 1} of yours`}</b><br>${text}`; }
+      if (o.t === 'joker') { const d = BX.joker(o.id); pic = `<img src="assets/jokers/${d.id}.svg" alt="">`; name = d.name; sub = `<span class="rarity ${d.rarity}">${BX.RARITIES[d.rarity].name}</span>`; const have = BX.ownedJoker(S, o.id); text = BX.jokerText(d, have && have.v); if (have) text = `<b class="money">${o.sold ? `You have ${BX.copies(have)}` : `Upgrade: copy ${BX.copies(have) + 1} of yours`}</b><br>${text}`; text += setLine(BX.setText(S, o.id)); }
       else if (o.gold) { pic = `<div class="icon money">$${o.gold}</div>`; name = 'Gold Card'; text = `Adds a $${o.gold} gold card to your deck. ${BX.goldText('it')}. Can't be played, upgraded or duplicated. The next one costs $${RULES.goldRise} more.`; }
       else if (o.t === 'up') { const u = BX.UPGRADES_BY_ID[o.id]; pic = `<div class="icon ${u.kind}">${u.icon}</div>`; name = u.name; text = `${u.text}. Pay, then choose ${u.pick > 1 ? `up to ${u.pick}` : '1'} of ${BX.handSize(S)} random cards.`; }
       else {
@@ -285,7 +286,7 @@
       $('modal').innerHTML = `<div class="veil" data-act="closeAll"><div class="sheet alljokers" role="dialog" aria-modal="true" aria-label="All jokers">
         <div class="shopbar"><h2>All jokers (${BX.JOKERS.length})</h2><button data-act="closeAll">Close</button></div>
         <div class="all" tabindex="0">${Object.entries(BX.RARITIES).map(([r, { name }]) => { const list = BX.JOKERS.filter(j => j.rarity === r); return `<h3 class="${r}">${name} (${list.length}), $${list[0].cost}</h3>
-          <div class="grid">${list.map(d => `<div class="entry"><img src="assets/jokers/${d.id}.svg" alt=""><div><h4>${d.name}</h4>${BX.ownedJoker(S, d.id) ? `<b class="money">You have ${BX.copies(BX.ownedJoker(S, d.id)) > 1 ? BX.copies(BX.ownedJoker(S, d.id)) : 'it'}</b>` : ''}<p>${BX.jokerText(d)}</p></div></div>`).join('')}</div>`; }).join('')}</div></div></div>`;
+          <div class="grid">${list.map(d => `<div class="entry"><img src="assets/jokers/${d.id}.svg" alt=""><div><h4>${d.name}</h4>${BX.ownedJoker(S, d.id) ? `<b class="money">You have ${BX.copies(BX.ownedJoker(S, d.id)) > 1 ? BX.copies(BX.ownedJoker(S, d.id)) : 'it'}</b>` : ''}<p>${BX.jokerText(d)}${setLine(BX.setText(S, d.id))}</p></div></div>`).join('')}</div>`; }).join('')}</div></div></div>`;
       $('modal').querySelector('.all').scrollTop = top;
       return;
     }
@@ -293,7 +294,7 @@
       const j = S.jokers[at], d = BX.joker(j.id);
       $('modal').innerHTML = `<div class="veil" data-act="closeJoker"><div class="sheet jokerinfo" role="dialog" aria-modal="true" aria-label="${d.name}">
         <img src="assets/jokers/${d.id}.svg" alt=""><div><h2>${d.name}</h2><span class="rarity ${d.rarity}">${BX.RARITIES[d.rarity].name}</span></div>
-        <p>${jokerInfo(j)}</p>${jokerTools(j, at, '')}<button data-act="closeJoker">Close</button></div></div>`;
+        <p>${jokerInfo(j)}${setLine(BX.setProgress(S, j.id))}</p>${jokerTools(j, at, '')}<button data-act="closeJoker">Close</button></div></div>`;
       return;
     }
     if (!p) { $('modal').innerHTML = ''; return; }
@@ -340,19 +341,19 @@
     draw();
     const wait = ms => (a.skip || !ms ? null : new Promise(ok => { a.wake = ok; setTimeout(ok, ms); }));
     const set = (k, v) => { const e = $('f-' + k); e.textContent = v; e.classList.toggle('long', String(v).length > (k === 'score' ? 11 : 8)); };
-    let delay = DELAY[prefs.speed], lit = null, chain = 0;
+    let delay = DELAY[prefs.speed], lit = [], chain = 0;
     await wait(delay * 1.4);
     for (const s of res.steps.slice(1)) {
       if (a.skip || !delay) break;
-      if (lit) { lit.classList.remove('active'); lit.querySelector('.pop').textContent = ''; }
+      lit.forEach(e => { e.classList.remove('active'); e.querySelector('.pop').textContent = ''; });
       if (s.add) {
         ['chips', 'mult', 'exp'].forEach((k, i) => set(k, s.now[i]));
         $('f-note').textContent = s.s; sound('mult', chain++);
         await wait(delay);
         continue;
       }
-      lit = document.querySelector(`main [data-id="${s.id}"]`);
-      if (lit) { const p = lit.querySelector('.pop'); lit.classList.add('active'); p.textContent = s.a; p.className = 'pop ' + s.k; }
+      lit = [...document.querySelectorAll(`main [data-id="${s.id}"], main [data-set="${s.id}"]`)];   // a set lights up all its jokers
+      lit.forEach(e => { const p = e.querySelector('.pop'); e.classList.add('active'); p.textContent = s.a; p.className = 'pop ' + s.k; });
       sound(s.k === 'mult' && s.a.startsWith('×') ? 'xmult' : s.k, chain);
       if (!['note', 'money'].includes(s.k)) chain++;   // each step sounds a little higher
       if (['chips', 'mult', 'exp'].includes(s.k)) set(s.k, s.t);

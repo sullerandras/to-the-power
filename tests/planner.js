@@ -1,7 +1,7 @@
-// Simulated players with a goal.  node tests/planner.js [runs] ['{"reward":6}' rule overrides] [deck id] [thrift=0.4] [blind] [json]
+// Simulated players with a goal.  node tests/planner.js [runs] ['{"reward":6}' rule overrides] [deck id] [thrift=0.4] [blind] [nohope] [json]
 // A player commits to a plan (a hand type, and whether to dig with discards or save them), and buys what helps that plan
 // more than keeping the money would. Prints how far they get, and what each joker was worth to them.
-// future: weight of the late game when judging a purchase (0-1). depth: how strong the imagined late cards are.
+// nohope: doesn't count on finding more jokers of a set. future: weight of the late game when judging a purchase (0-1). depth: how strong the imagined late cards are.
 // save: buys nothing in this many first shops. thrift: how highly money is valued. blind: ignores the late game when judging a purchase.
 const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
 const BX = require('./load.js'), { B, RULES } = BX;
@@ -89,13 +89,21 @@ function arrange(S) {   // additions, then multipliers; copying jokers in front 
 }
 // The goal: the same build some bosses later, with a thinner deck, higher levels and two strong cards.
 function later(S, plan) {
-  const L = clone(S), deck = deckFor(L, plan), keep = Math.max(20, deck.length - 18);
+  const L = { ...clone(S), hopeful: !process.argv.includes('nohope') }, deck = deckFor(L, plan), keep = Math.max(20, deck.length - 18);
   deck.slice(0, 2).forEach(c => { c.up.magnet = (c.up.magnet || 0) + 1; c.up.retrigger = (c.up.retrigger || 0) + 2 * DEPTH; c.up.mult = (c.up.mult || 0) + 8 * DEPTH; c.up.xmult = (c.up.xmult || 1) * 1.96 ** DEPTH; });
   const gone = new Set(deck.slice(keep)); L.deck = L.deck.filter(c => !gone.has(c));
   L.hands[LEVELS[plan.hand]].lv += 6;
   L.jokers.forEach(j => (BX.joker(j.id).fx || []).forEach(f => { if (f.on === 'boss' && typeof f.do.grow === 'number') j.v += f.do.grow * 6; if (f.on === 'play' && f.do.grow) j.v += 12 * f.do.grow; if (f.on === 'discard' && f.do.grow) j.v += 25; if (f.on === 'card' && f.do.grow) j.v += 60 * f.do.grow; }));
   return L;
 }
+// Later on, one more joker of the furthest set will have turned up. Without this, a player never starts a set.
+const setState = BX.setState;
+BX.setState = (S, set, active) => {
+  const st = setState(S, set, active);
+  if (!S.hopeful || !st.count || BX.SETS.some(o => o !== set && setState(S, o, active).count > st.count)) return st;
+  const tier = Object.keys(set.tiers).map(Number).filter(n => n <= st.count + 1).pop();
+  return { ...st, bonus: BX.boosted(set.tiers[tier], st.boost) };
+};
 // Mean log10 of the total score in a boss without effects.
 function power(S, plan, n) {
   let sum = 0;
