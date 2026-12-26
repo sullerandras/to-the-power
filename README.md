@@ -45,7 +45,7 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 - Targets climb faster since jokers can have copies.
 - Duplicate is meant to be rare (about 1 shop in 16), because it is very strong.
 - Each shop offers one random permanent upgrade, which rerolls don't change. All of them in every shop was too easy.
-- One offer per shop can be reserved, for free. The next shop has it once more, at the same price and on top of its normal offers. Then it is gone: it can't be reserved again, so you can save up for one good find but not hoard. Rerolls leave it alone. Crystal Ball can't be reserved.
+- One offer per run can be reserved, for free. The next shop has it once more, at the same price and on top of its normal offers. Then it is gone. You can move or cancel it until you leave the shop, and it isn't used up if you buy the offer right away. Rerolls leave it alone. Crystal Ball can't be reserved.
 - Crystal Ball turns up in about 1 in 3 shops and works for one boss. It shows the real score of the selected cards and what a new order changed, so you can learn what order does. There is no "best order" button on purpose. `BX.preview` gets the score by playing the hand on a copy of the run.
 - Numbers are never covered by effects, and every scoring step can be found in the score log.
 - Dragging cards changes only the current hand; newly drawn cards are sorted in again.

@@ -186,7 +186,7 @@
       <button class="primary" data-act="decks">Start a new run</button></div>`;
   }
   function drawShop() {
-    const reserveHTML = (o, which) => (BX.canReserve(S, which) ? `<button class="reserve" data-act="reserve" data-which="${which}" aria-pressed="${!!o.reserved}" title="${o.reserved ? 'Click to cancel' : 'Free, one offer per shop: also offers it in the next shop, at the same price. Rerolls leave it alone'}">${o.reserved ? 'Reserved' : 'Reserve'}</button>` : '');
+    const reserveHTML = (o, which) => (BX.canReserve(S, which) ? `<button class="reserve" data-act="reserve" data-which="${which}" aria-pressed="${!!o.reserved}" title="${o.reserved ? 'Click to cancel' : 'Free, but only once per run: also offers it in the next shop, at the same price. Rerolls leave it alone'}">${o.reserved ? 'Reserved' : 'Reserve'}</button>` : '');
     const keptHTML = o => (o.kept && !o.sold ? '<span class="kept">Reserved, last chance</span>' : '');
     const offer = (o, i) => {
       let pic, name, sub = '', text;

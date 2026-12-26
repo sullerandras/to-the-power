@@ -317,7 +317,7 @@ test('Specialist: every shop also offers levels for the most played hand, withou
     assert.equal(rest.length, 3); assert.equal(rest[0].id, 'fullHouse'); assert.equal(new Set(rest.map(o => o.t + o.id)).size, 3);
   }
 });
-test('reserving: one offer, survives rerolls, comes once more at the same price next to the normal offers', () => {
+test('reserving: one offer per run, survives rerolls, comes once more at the same price next to the normal offers', () => {
   for (let seed = 1; seed < 200; seed++) {
     const S = BX.newRun(seed), next = () => { S.phase = 'won'; BX.enterShop(S); S.money = 1000; }, has = o => S.shop.filter(x => x.t === o.t && x.id === o.id).length;
     next();
@@ -329,23 +329,24 @@ test('reserving: one offer, survives rerolls, comes once more at the same price 
     assert.equal(S.shop.length, 5); assert.equal(has(o), 1); assert.equal(S.keptPerk, null);
     const at = S.shop.findIndex(x => x.kept);
     assert.equal(S.shop[at].id, o.id); assert.equal(BX.offerCost(S, S.shop[at]), price);
-    assert.equal(BX.reserve(S, at), false);   // only once
+    for (const which of [at, at ? 0 : 1, 'special']) assert.equal(BX.reserve(S, which), false);   // once per run
     BX.reroll(S); assert.equal(S.shop.filter(x => x.kept).length, 1);
     if (seed % 2) { assert.ok(BX.buy(S, S.shop.findIndex(x => x.kept))); S.dealt = null; }
-    next(); assert.equal(S.shop.length, 4); assert.ok(!S.shop.some(x => x.kept || x.reserved));
+    next(); assert.equal(S.shop.length, 4); assert.ok(!S.shop.some(x => x.kept || x.reserved)); assert.equal(BX.reserve(S, 0), false);
   }
 });
 test('reserving a permanent upgrade, cancelling, and buying what is reserved', () => {
-  const S = shopWith(1000), { id } = S.special, next = () => { S.phase = 'won'; BX.enterShop(S); S.money = 1000; };
+  const S = shopWith(1000), next = () => { S.phase = 'won'; BX.enterShop(S); S.money = 1000; };
+  // Neither cancelling nor buying at once uses it up.
+  BX.reserve(S, 'special'); BX.reserve(S, 'special'); next(); assert.equal(S.keptPerk, null);
+  BX.reserve(S, 'special'); assert.ok(BX.buyPerk(S)); assert.equal(BX.reserve(S, 'special'), false); next(); assert.equal(S.keptPerk, null);
+  S.shop[0] = { t: 'joker', id: 'clown' }; BX.reserve(S, 0); assert.ok(BX.buy(S, 0)); next(); assert.ok(!S.shop.some(o => o.kept));
+  S.perks = {}; const { id } = S.special;
   assert.ok(BX.reserve(S, 'special')); next();
   assert.deepEqual(S.keptPerk, { id, sold: false }); assert.notEqual(S.special.id, id);
   assert.ok(BX.buyPerk(S, 'keptPerk')); assert.equal(BX.buyPerk(S, 'keptPerk'), false); assert.ok(BX.buyPerk(S)); assert.equal(S.perks[id], 1);
-  assert.equal(BX.reserve(S, 'special'), false);   // sold
   next(); assert.equal(S.keptPerk, null); assert.equal(BX.buyPerk(S, 'keptPerk'), false);
-  BX.reserve(S, 'special'); BX.reserve(S, 'special'); next(); assert.equal(S.keptPerk, null);   // cancelled
-  BX.reserve(S, 'special'); BX.buyPerk(S); next(); assert.equal(S.keptPerk, null);
-  S.shop[0] = { t: 'joker', id: 'clown' }; BX.reserve(S, 0); assert.ok(BX.buy(S, 0)); next(); assert.ok(!S.shop.some(o => o.kept));
-  BX.nextBoss(S); assert.equal(BX.reserve(S, 0), false);
+  assert.equal(BX.reserve(S, 'special'), false);   // used up
 });
 test('runs saved before permanent upgrades existed still work', () => {
   const S = shopWith(100, ['clown']); delete S.perks;

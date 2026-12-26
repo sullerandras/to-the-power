@@ -170,6 +170,7 @@
     // What was reserved in the last shop comes on top of the normal offers, for this shop only.
     S.keptPerk = S.special && S.special.reserved && !S.special.sold ? { id: S.special.id, sold: false } : null;
     const kept = (S.shop || []).filter(o => o.reserved && !o.sold).map(({ reserved, ...o }) => ({ ...o, kept: true }));
+    if (S.keptPerk || kept.length) S.reserveUsed = true;
     BX.offerPerk(S);
     S.crystal = BX.rnd(S) < RULES.crystalChance ? { sold: false } : null;   // rerolls don't change it
     S.shop = [...kept, ...stockJokers(S, kept), ...stockOffers(S, kept)];
@@ -228,11 +229,12 @@
     return true;
   };
 
-  /* Reserves one offer per shop, free: it is also in the next shop, at the same price, and then gone.
+  /* Reserves one offer, free, once per run: it is also in the next shop, at the same price, and then gone.
+     The reserve is used up when the next shop opens; reserving something and then buying it at once doesn't count.
      which: its place in S.shop, or 'special' for the permanent upgrade. Again on the same one cancels it, another one moves it. */
   BX.canReserve = (S, which) => {
     const o = which === 'special' ? S.special : S.shop[which];
-    return S.phase === 'shop' && !S.dealt && !!o && !o.sold && !o.kept;
+    return S.phase === 'shop' && !S.reserveUsed && !S.dealt && !!o && !o.sold;
   };
   BX.reserve = (S, which) => {
     if (!BX.canReserve(S, which)) return false;
