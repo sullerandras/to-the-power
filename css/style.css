@@ -231,6 +231,10 @@ details details { margin-left: 8px; border-color: #2c434f; }
   .bar { flex: 0 0 100%; height: 6px; margin-top: 3px; }
   .stats { gap: 5px; font-size: 13px; } .stats div { padding: 3px 7px; } .stats b { font-size: 17px; }
   .stats b span { font-size: 12px !important; }
+  /* The cards left are a button that opens the deck. */
+  .stats .wide { display: none; }
+  .stats .left { position: relative; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; }
+  .stats .left button { position: absolute; inset: 0; padding: 0; border: 0; background: none; }
 
   #right { position: fixed; inset: 0 0 0 auto; width: min(360px, 88vw); z-index: 4; display: flex; flex-direction: column; visibility: hidden; transform: translateX(100%); transition: transform .18s, visibility .18s;
     padding: calc(12px + var(--safe-t)) calc(12px + var(--safe-r)) calc(12px + var(--safe-b)) 12px; }
@@ -286,8 +290,10 @@ details details { margin-left: 8px; border-color: #2c434f; }
   .score, .stats { grid-column: 1 / -1; }
   .score > .dim { font-size: 13px; } .score .big { flex: 1; } 
   .stats { grid-template-columns: auto auto auto auto; }
-  .stats div { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; font-size: 12px; white-space: nowrap; } .stats b { font-size: 15px; }
+  .stats div { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; font-size: 12px; white-space: nowrap; } #left .stats b { font-size: 15px; }
   .stats b span { font-size: 11px !important; }
+  @media (max-width: 380px) { .stats { gap: 4px; } #left .stats div { padding: 3px 5px; gap: 3px; font-size: 11px; } }
+  .stats .left button { inset: -8px 0 -6px; }   /* easier to hit than the thin cell */
   main { padding: 6px calc(8px + var(--safe-r)) calc(6px + var(--safe-b)) calc(8px + var(--safe-l)); }
   #jokers { gap: 5px; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); min-height: 87px; }
   /* Three rows of cards: the played ones and two rows of the hand. */

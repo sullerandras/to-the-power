@@ -6,7 +6,7 @@ A poker roguelike where each hand scores **chips × mult ^ exp**. Beat an endles
 
 Or open `index.html` in a browser. Nothing to install. To put it on another web host, upload `index.html`, `sw.js`, `manifest.webmanifest`, `js`, `css` and `assets`.
 
-On a phone, use Menu > Full screen, or open it from its web address and choose "Add to Home Screen" in the browser to start it like an app.
+On a phone, tap Deck to see which cards are left. Use Menu > Full screen, or open it from its web address and choose "Add to Home Screen" in the browser to start it like an app.
 
 From an https address it also works offline after the first visit (`sw.js` saves the whole game). A new version is fetched in the background, so it shows up the second time you open the game. The same goes for `localhost`: reload twice to see a change.
 

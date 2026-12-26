@@ -62,7 +62,7 @@
         <div class="target"><span class="dim">Target</span> <b>${B.fmt(S.target)}</b></div>
         <div class="bar"><i id="bar" style="width:${pct}%"></i></div></div>
       <div class="stats"><div>Plays<b class="chips">${S.plays}</b></div><div>Discards<b class="mult">${S.discards}</b></div>
-        <div>Money<b class="money">${dollars(V.anim ? V.anim.money : S.money)}</b></div><div>Cards left<b>${S.draw.length}<span class="dim" style="font-size:15px"> / ${S.deck.length}</span></b></div></div>
+        <div>Money<b class="money">${dollars(V.anim ? V.anim.money : S.money)}</b></div><div class="left"><span class="wide">Cards left</span><span class="compact">Deck</span><b>${S.draw.length}<span class="dim" style="font-size:15px"> / ${S.deck.length}</span></b><button class="compact" data-act="deck" aria-label="See deck, ${S.draw.length} of ${S.deck.length} cards left"></button></div></div>
       ${footHTML()}<button class="compact" data-act="menu">Menu</button>`;
   }
 
@@ -412,6 +412,7 @@
     next() { BX.nextBoss(S); V.sel.clear(); sound('boss'); },
     tab(d) { V.tab = d.tab; },
     menu() { menu(); return false; },
+    deck() { V.tab = 'deck'; drawRight(); $('right').scrollTop = 0; menu(true); return false; },   // small screens: straight to the deck in the menu
     full() {
       menu(false);
       (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => { /* refused: stay as we are */ });
@@ -423,7 +424,7 @@
     const t = e.target.closest('[data-act]');
     if (!t || t.disabled || (t.matches('.veil') && e.target !== t)) return;   // only the backdrop itself closes
     const name = t.dataset.act;
-    if (V.anim && !['skip', 'menu', 'full'].includes(name)) return;
+    if (V.anim && !['skip', 'menu', 'deck', 'full'].includes(name)) return;
     if (!['sell', 'reset'].includes(name)) V.confirm = null;
     const before = sound.count, done = ACTIONS[name](t.dataset);
     if (sound.count === before && name !== 'skip') sound('click');   // anything without a sound of its own
