@@ -167,9 +167,12 @@
     if (S.phase !== 'won') return;
     S.phase = 'shop'; S.rerolls = 0; S.bossRerolls = 0; S.hand = [];
     S.next = chooseBoss(S, S.boss.n + 1);
+    // What was reserved in the last shop comes on top of the normal offers, for this shop only.
+    S.keptPerk = S.special && S.special.reserved && !S.special.sold ? { id: S.special.id, sold: false } : null;
+    const kept = (S.shop || []).filter(o => o.reserved && !o.sold).map(({ reserved, ...o }) => ({ ...o, kept: true }));
     BX.offerPerk(S);
     S.crystal = BX.rnd(S) < RULES.crystalChance ? { sold: false } : null;   // rerolls don't change it
-    S.shop = [...stockJokers(S), ...stockOffers(S)];
+    S.shop = [...kept, ...stockJokers(S, kept), ...stockOffers(S, kept)];
   };
   // Levels cost more for a hand that already has many. Several at once are a little cheaper.
   BX.levelCost = (S, id, levels) => levels * (RULES.levelCost + Math.floor(S.hands[id].lv / RULES.levelRise)) - (levels > 1 ? RULES.packDiscount : 0);
@@ -180,25 +183,26 @@
   // The second copy of a joker costs twice as much as the first, the third three times...
   BX.jokerCost = (S, id) => { const have = ownedJoker(S, id); return BX.joker(id).cost * (have ? BX.copies(have) + 1 : 1); };
   // Jokers you have can come again: buying one adds a copy to it.
-  function stockJokers(S) {
+  // stay: offers that are in the shop already, so they don't come up a second time.
+  function stockJokers(S, stay) {
     const out = [], weight = j => (ownedJoker(S, j.id) ? RULES.ownedWeight : 1);
     for (let i = 0; i < RULES.shopJokers + BX.perkCount(S, 'jokers'); i++) {
       const rarity = BX.pickWeighted(S, Object.keys(BX.RARITIES), r => BX.RARITIES[r].weight);
-      const pool = BX.JOKERS.filter(j => j.rarity === rarity && !out.some(o => o.id === j.id) && !(j.single && ownedJoker(S, j.id)));
+      const pool = BX.JOKERS.filter(j => j.rarity === rarity && ![...stay, ...out].some(o => o.id === j.id) && !(j.single && ownedJoker(S, j.id)));
       if (!pool.length) continue;
       out.push({ t: 'joker', id: BX.pickWeighted(S, pool, weight).id });
     }
     return out;
   }
   // Hand levels and card upgrades share the same few places. No hand type or upgrade comes up twice.
-  function stockOffers(S) {
-    const levels = [], ups = [];
+  function stockOffers(S, stay) {
+    const levels = [], ups = [], used = (list, id) => [...stay, ...list].some(o => o.id === id);
     const addLevel = id => {
       const n = BX.rnd(S) < RULES.packChance ? RULES.packLevels : 1;
       levels.push({ t: 'level', id, levels: n, cost: BX.levelCost(S, id, n) });
     };
     const addUp = () => {
-      const u = BX.pickWeighted(S, BX.UPGRADES.filter(x => !ups.some(o => o.id === x.id)), x => x.weight);
+      const u = BX.pickWeighted(S, BX.UPGRADES.filter(x => !used(ups, x.id)), x => x.weight);
       const gold = u.id === 'gold' && +BX.pick(S, Object.keys(RULES.goldPrice));
       ups.push(gold ? { t: 'up', id: u.id, gold, cost: BX.goldCost(S, gold) } : { t: 'up', id: u.id, cost: u.cost });
     };
@@ -206,7 +210,7 @@
     // Hands you actually play turn up more often, so a level 10 is a realistic goal.
     const types = Object.keys(BX.HANDS).filter(t => S.hands[t].played || !['flushFive', 'flushHouse', 'five'].includes(t));
     for (let i = 0; i < RULES.shopOffers; i++) {
-      if (BX.rnd(S) < 0.5) addLevel(BX.pickWeighted(S, types.filter(t => !levels.some(o => o.id === t)), t => 1 + Math.min(8, S.hands[t].played * 0.7)));
+      if (BX.rnd(S) < 0.5) addLevel(BX.pickWeighted(S, types.filter(t => !used(levels, t)), t => 1 + Math.min(8, S.hands[t].played * 0.7)));
       else addUp();
     }
     for (let i = 0; i < BX.perkCount(S, 'cards'); i++) addUp();
@@ -214,12 +218,27 @@
   }
 
   BX.rerollCost = S => Math.max(0, RULES.reroll + S.rerolls - 2 * BX.perkCount(S, 'reroll') + (BX.mods(S).reroll || 0));
-  // Changes only the jokers.
+  // Changes only the jokers, but not a reserved one, or one that was reserved in the last shop.
   BX.reroll = S => {
     const cost = BX.rerollCost(S);
     if (S.phase !== 'shop' || (cost && S.money < cost)) return false;   // a free reroll works in debt too
     S.money -= cost; S.rerolls++;
-    S.shop = [...stockJokers(S), ...S.shop.filter(o => o.t !== 'joker')];
+    const stay = S.shop.filter(o => o.t === 'joker' && !o.sold && (o.reserved || o.kept));
+    S.shop = [...stay, ...stockJokers(S, stay), ...S.shop.filter(o => o.t !== 'joker')];
+    return true;
+  };
+
+  /* Reserves one offer per shop, free: it is also in the next shop, at the same price, and then gone.
+     which: its place in S.shop, or 'special' for the permanent upgrade. Again on the same one cancels it, another one moves it. */
+  BX.canReserve = (S, which) => {
+    const o = which === 'special' ? S.special : S.shop[which];
+    return S.phase === 'shop' && !S.dealt && !!o && !o.sold && !o.kept;
+  };
+  BX.reserve = (S, which) => {
+    if (!BX.canReserve(S, which)) return false;
+    const chosen = which === 'special' ? S.special : S.shop[which], on = !chosen.reserved;
+    [S.special, ...S.shop].forEach(o => { delete o.reserved; });
+    if (on) chosen.reserved = true;
     return true;
   };
 
@@ -254,13 +273,13 @@
     } else if (o.t === 'up') {
       S.dealt = { id: o.id, cards: BX.dealCards(S) };
     } else if (o.t === 'level') {
-      S.hands[o.id].lv += o.levels;
+      o.from = S.hands[o.id].lv; S.hands[o.id].lv += o.levels;
     } else {
       const have = ownedJoker(S, o.id);
       if (have) have.n = BX.copies(have) + 1;
       else S.jokers.push({ uid: 'j' + S.nextId++, id: o.id, v: BX.joker(o.id).v || 0 });
     }
-    S.money -= cost; o.sold = true;
+    S.money -= cost; o.sold = true; delete o.reserved;
     return true;
   };
 
@@ -287,13 +306,15 @@
   BX.perkCost = (S, id) => { const p = BX.PERKS_BY_ID[id]; return p.cost + p.rise * BX.perkCount(S, id); };
   // One permanent upgrade per shop, never the same as in the shop before. Rerolls don't change it.
   BX.offerPerk = S => {
-    const last = S.special && S.special.id;
+    const last = S.special && S.special.id;   // a reserved one is always the last one, so it doesn't come twice either
     S.special = { id: BX.pick(S, BX.PERKS.filter(p => p.id !== last && BX.perkCount(S, p.id) < (p.max || Infinity))).id, sold: false };
   };
-  BX.buyPerk = S => {
-    const { id, sold } = S.special, cost = BX.perkCost(S, id);
-    if (S.phase !== 'shop' || sold || S.money < cost) return false;
-    S.money -= cost; S.special = { id, sold: true };
+  // which: 'special', or 'keptPerk' for the one reserved in the last shop.
+  BX.buyPerk = (S, which = 'special') => {
+    if (S.phase !== 'shop' || !S[which] || S[which].sold) return false;
+    const { id } = S[which], cost = BX.perkCost(S, id);
+    if (S.money < cost) return false;
+    S.money -= cost; S[which] = { id, sold: true };
     S.perks = { ...S.perks, [id]: BX.perkCount(S, id) + 1 };
     return true;
   };

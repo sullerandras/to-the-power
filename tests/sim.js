@@ -1,10 +1,11 @@
-// Simulated players, for tuning targets and prices.  node tests/sim.js [runs] ['{"reward":6}' rule overrides] [noperks] [flush] [deck id]
+// Simulated players, for tuning targets and prices.  node tests/sim.js [runs] ['{"reward":6}' rule overrides] [noperks] [noreserve] [flush] [deck id]
 // Runs are split over half the CPU cores.
 const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
 const BX = require('./load.js'), { B } = BX;
 const RUNS = +process.argv[2] || 100;
 Object.assign(BX.RULES, JSON.parse(process.argv.find(a => a.startsWith('{')) || '{}'));
 const PERKS = !process.argv.includes('noperks');
+const RESERVE = !process.argv.includes('noreserve');
 const DECK = process.argv.find(a => BX.DECKS_BY_ID[a]);
 const FLUSH = process.argv.includes('flush');
 const subsets = n => { const o = []; for (let m = 1; m < 1 << n; m++) { const s = []; for (let i = 0; i < n; i++) if (m >> i & 1) s.push(i); if (s.length <= 5) o.push(s); } return o; };
@@ -48,9 +49,15 @@ function shop(S) {
         if (!BX.choose(S, ids)) BX.skipDeal(S);
       }
     }
+    if (PERKS && S.keptPerk) BX.buyPerk(S, 'keptPerk');
     // A bigger hand only up to 11 cards, to keep this fast.
     if (PERKS && !(S.special.id === 'hand' && BX.perkCount(S, 'hand') >= 3)) BX.buyPerk(S);
     if (S.money < BX.rerollCost(S) + 8 || !BX.reroll(S)) break;
+  }
+  if (RESERVE) {   // the best joker it can't pay, or else the permanent upgrade
+    const [best] = S.shop.map((o, i) => ({ o, i })).filter(({ o, i }) => o.t === 'joker' && BX.canReserve(S, i) && BX.offerCost(S, o) > S.money).sort((a, b) => RANK[BX.joker(b.o.id).rarity] - RANK[BX.joker(a.o.id).rarity]);
+    if (best && (!PERKS || S.special.sold || RANK[BX.joker(best.o.id).rarity] >= RANK.rare)) BX.reserve(S, best.i);
+    else if (PERKS && !(S.special.id === 'hand' && BX.perkCount(S, 'hand') >= 3)) BX.reserve(S, 'special');
   }
   // additive jokers first, multipliers and exp last
   const late = j => (BX.joker(j.id).fx || []).some(f => f.do.xmult) ? 1 : 0;

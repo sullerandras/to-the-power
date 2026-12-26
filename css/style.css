@@ -136,7 +136,10 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; paddi
 .have { font-size: 14px; } .have b { color: var(--dim); font-weight: 600; }
 .offer.perk { padding: 8px 11px; } .offer.perk .icon { width: 56px; height: 56px; font-size: 19px; }
 .offer.sold { opacity: .4; }
-.offer .buy { padding: 4px 12px; margin-top: 4px; }
+.offer .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.offer .buy, .offer .reserve { padding: 4px 12px; } .offer .body > .buy { margin-top: 4px; }
+.offer .reserve[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -2px; }
+.offer .kept { font-size: 13px; font-weight: 700; }
 .rarity { font-size: 13px; font-weight: 650; }
 .common { color: #b9c9d6; } .uncommon { color: #84d9ac; } .rare { color: #ff9d90; } .legendary { color: var(--exp); }
 .suit0 { color: #c7d0f5; } .suit1 { color: #ff8b8b; } .suit2 { color: #84d9ac; } .suit3 { color: #ffb066; }

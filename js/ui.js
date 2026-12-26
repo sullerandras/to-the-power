@@ -186,20 +186,22 @@
       <button class="primary" data-act="decks">Start a new run</button></div>`;
   }
   function drawShop() {
+    const reserveHTML = (o, which) => (BX.canReserve(S, which) ? `<button class="reserve" data-act="reserve" data-which="${which}" aria-pressed="${!!o.reserved}" title="${o.reserved ? 'Click to cancel' : 'Free, one offer per shop: also offers it in the next shop, at the same price. Rerolls leave it alone'}">${o.reserved ? 'Reserved' : 'Reserve'}</button>` : '');
+    const keptHTML = o => (o.kept && !o.sold ? '<span class="kept">Reserved, last chance</span>' : '');
     const offer = (o, i) => {
       let pic, name, sub = '', text;
       if (o.t === 'joker') { const d = BX.joker(o.id); pic = `<img src="assets/jokers/${d.id}.svg" alt="">`; name = d.name; sub = `<span class="rarity ${d.rarity}">${BX.RARITIES[d.rarity].name}</span>`; const have = BX.ownedJoker(S, o.id); text = BX.jokerText(d, have && have.v); if (have) text = `<b class="money">${o.sold ? `You have ${BX.copies(have)}` : `Upgrade: copy ${BX.copies(have) + 1} of yours`}</b><br>${text}`; }
       else if (o.gold) { pic = `<div class="icon money">$${o.gold}</div>`; name = 'Gold Card'; text = `Adds a $${o.gold} gold card to your deck. ${BX.goldText('it')}. Can't be played, upgraded or duplicated. The next one costs $${RULES.goldRise} more.`; }
       else if (o.t === 'up') { const u = BX.UPGRADES_BY_ID[o.id]; pic = `<div class="icon ${u.kind}">${u.icon}</div>`; name = u.name; text = `${u.text}. Pay, then choose ${u.pick > 1 ? `up to ${u.pick}` : '1'} of ${BX.handSize(S)} random cards.`; }
       else {
-        const lv = S.hands[o.id].lv - (o.sold ? o.levels : 0),   // once bought, keep showing what it did
+        const lv = o.sold ? o.from || S.hands[o.id].lv - o.levels : S.hands[o.id].lv,   // once bought, keep showing what it did
           a = BX.handStats(o.id, lv, S), b = BX.handStats(o.id, lv + o.levels, S);
         pic = `<div class="icon">+${o.levels}</div>`; name = BX.HANDS[o.id].name;
         text = `Level ${lv} → ${lv + o.levels}<br><span class="chips">+${b.chips - a.chips} chips</span>, <span class="mult">+${b.mult - a.mult} mult</span>${b.exp > a.exp ? `, <b class="exp">+${BX.num(b.exp - a.exp)} exp</b>` : ''}`;
       }
       const why = BX.buyProblem(S, i);
-      return `<div class="offer ${o.sold ? 'sold' : ''}">${pic}<div class="body"><h4>${name}</h4>${sub}<p>${text}</p>
-        <button class="buy" data-act="buy" data-i="${i}" ${why ? 'disabled' : ''} title="${why || ''}">${o.sold ? 'Sold' : why === 'No free joker slot' ? 'Slots full' : why === 'Deck too small' ? why : `Buy $${BX.offerCost(S, o)}`}</button></div></div>`;
+      return `<div class="offer ${o.sold ? 'sold' : ''}">${pic}<div class="body"><h4>${name}</h4>${sub}${keptHTML(o)}<p>${text}</p>
+        <div class="acts"><button class="buy" data-act="buy" data-i="${i}" ${why ? 'disabled' : ''} title="${why || ''}">${o.sold ? 'Sold' : why === 'No free joker slot' ? 'Slots full' : why === 'Deck too small' ? why : `Buy $${BX.offerCost(S, o)}`}</button>${reserveHTML(o, i)}</div></div></div>`;
     };
     const group = has => `<div class="offers ${S.shop.filter(has).length > 3 ? 'four' : ''}">${S.shop.map((o, i) => (has(o) ? offer(o, i) : '')).join('')}</div>`;
     const n = S.next, b = BX.BOSSES_BY_ID[n.id], cost = BX.rerollCost(S), bossCost = BX.bossRerollCost(S);
@@ -209,13 +211,16 @@
       return `<div class="offer perk ${sold ? 'sold' : ''}"><div class="icon note">🔮</div><div class="body"><h4>Crystal Ball</h4><p>Next boss only: see the real score of the selected cards before you play them, and what changing the order does</p>
         <button class="buy" data-act="crystal" ${sold || S.money < price ? `disabled title="${sold ? 'Sold' : 'Not enough money'}"` : ''}>${sold ? 'Sold' : `Buy $${price}`}</button></div></div>`;
     };
-    const perkHTML = () => {
-      const { id, sold } = S.special, p = BX.PERKS_BY_ID[id], price = BX.perkCost(S, id);
+    const perkOffer = which => {
+      if (!S[which]) return '';
+      const { id, sold } = S[which], p = BX.PERKS_BY_ID[id], price = BX.perkCost(S, id);
       const now = { hand: BX.handSize(S), slot: BX.jokerSlots(S), discard: BX.maxDiscards(S), play: BX.maxPlays(S) }[id];
+      return `<div class="offer perk ${sold ? 'sold' : ''}"><div class="icon ${p.kind}">${p.icon}</div><div class="body"><h4>${p.name}</h4>${keptHTML({ sold, kept: which === 'keptPerk' })}<p>${p.text}${now !== undefined ? ` (now ${now})` : ''}</p>
+        <div class="acts"><button class="buy" data-act="perk" data-which="${which}" ${sold || S.money < price ? `disabled title="${sold ? 'Sold' : 'Not enough money'}"` : ''}>${sold ? 'Sold' : `Buy $${price}`}</button>${which === 'special' ? reserveHTML(S.special, which) : ''}</div></div></div>`;
+    };
+    const perkHTML = () => {
       const have = BX.PERKS.filter(q => BX.perkCount(S, q.id)).map(q => `<span title="${q.text}">${q.name}${BX.perkCount(S, q.id) > 1 ? ` ×${BX.perkCount(S, q.id)}` : ''}</span>`);
-      return `<div class="offers perks"><div class="offer perk ${sold ? 'sold' : ''}"><div class="icon ${p.kind}">${p.icon}</div><div class="body"><h4>${p.name}</h4><p>${p.text}${now !== undefined ? ` (now ${now})` : ''}</p>
-        <button class="buy" data-act="perk" ${sold || S.money < price ? `disabled title="${sold ? 'Sold' : 'Not enough money'}"` : ''}>${sold ? 'Sold' : `Buy $${price}`}</button></div></div>
-        ${crystalHTML()}${have.length ? `<p class="have"><b>You have</b> ${have.join(', ')}</p>` : ''}</div>`;
+      return `<div class="offers perks">${perkOffer('keptPerk')}${perkOffer('special')}${crystalHTML()}${have.length ? `<p class="have"><b>You have</b> ${have.join(', ')}</p>` : ''}</div>`;
     };
     $('center').innerHTML = `<div class="sheet shophead"><img src="assets/bosses/${n.id}.svg" alt=""><div class="grow1"><h2>Next boss: ${b.name}</h2>
       <div>Boss ${n.n}, target <b>${B.fmt(BX.targetFor(S, n))}</b></div><div class="twist">${b.text}</div></div>
@@ -398,7 +403,8 @@
       if (sel.has(id)) { sel.delete(id); sound('deselect'); } else { sound('select'); if (sel.size >= max) sel.delete([...sel][0]); sel.add(id); }
     },
     crystal() { if (BX.buyCrystal(S)) sound('upgrade'); },
-    perk() { if (BX.buyPerk(S)) sound('upgrade'); },
+    perk(d) { if (BX.buyPerk(S, d.which)) sound('upgrade'); },
+    reserve(d) { if (BX.reserve(S, d.which === 'special' ? d.which : +d.which)) sound('select'); },
     all() { menu(false); V.all = true; }, closeAll() { V.all = false; },
     skipDeal() { BX.skipDeal(S); V.picks.clear(); },
     apply() { if (BX.choose(S, [...V.picks])) { V.picks.clear(); sound('upgrade'); } },

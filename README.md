@@ -25,7 +25,7 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 
 ## Checks
 - `node --test tests/core.test.js` tests the rules.
-- `node tests/sim.js 200` plays 200 simulated runs and prints how far they get. Try a rule change without editing: `node tests/sim.js 200 '{"reward":8}'`. Add `noperks` at the end to play without permanent upgrades, or a deck's id (e.g. `twotone`) to play with that deck, or `flush` for players that only go for flushes.
+- `node tests/sim.js 200` plays 200 simulated runs and prints how far they get. Try a rule change without editing: `node tests/sim.js 200 '{"reward":8}'`. Add `noperks` at the end to play without permanent upgrades, `noreserve` to play without reserving offers, or a deck's id (e.g. `twotone`) to play with that deck, or `flush` for players that only go for flushes.
 - `node tests/planner.js 100` plays runs with players that have a goal: they pick a plan (a hand type, and whether to save discards) and buy only what helps it more than keeping the money. Prints how far they get and what each joker was worth to them, in $. It uses half the CPU cores; add `last=26` to stop runs at boss 26, because a few very long ones take most of the time. The other options are at the top of the file.
 - `node tests/hands.js` shows what each hand type scores at level 1 and how often it beats an early boss in one hand. Try other values: `node tests/hands.js 1000 '{"three":{"mult":2}}'`.
 
@@ -45,6 +45,7 @@ Keys: `1`-`9` select cards, `Enter` play (or skip the scoring), `D` discard.
 - Targets climb faster since jokers can have copies.
 - Duplicate is meant to be rare (about 1 shop in 16), because it is very strong.
 - Each shop offers one random permanent upgrade, which rerolls don't change. All of them in every shop was too easy.
+- One offer per shop can be reserved, for free. The next shop has it once more, at the same price and on top of its normal offers. Then it is gone: it can't be reserved again, so you can save up for one good find but not hoard. Rerolls leave it alone. Crystal Ball can't be reserved.
 - Crystal Ball turns up in about 1 in 3 shops and works for one boss. It shows the real score of the selected cards and what a new order changed, so you can learn what order does. There is no "best order" button on purpose. `BX.preview` gets the score by playing the hand on a copy of the run.
 - Numbers are never covered by effects, and every scoring step can be found in the score log.
 - Dragging cards changes only the current hand; newly drawn cards are sorted in again.

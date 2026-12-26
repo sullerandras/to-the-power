@@ -17,6 +17,32 @@ Simulated with gold cards: no runaway runs (34% before), and the median run ends
 
 - **A small shop:** 2 jokers and 2 other offers (hand levels and card upgrades mixed) instead of 3 + 3 + 3, and rerolls change only the jokers. Targets climb more slowly to make up for it. `shopJokers`, `shopOffers` and `target` in `RULES`. Workshop stays at $10 for now, although +1 card upgrade is worth more in a small shop.
 
+## Idea to think about: deck jokers
+From Cardmare, where each character has its own card that can't be sold or destroyed and is upgraded in the shops. Here: each deck comes with its own fixed joker, with a fixed number of upgrades (3-4) per run, each dearer than the last. The upgrade is always on offer, so you can plan for it. Even a common joker can become strong if you know what its upgrades will cost.
+
+What exists already: Old Flame Deck starts with a Slow Burn that can't be sold, and another copy of a joker makes it count once more at a rising price. But copies come up by chance.
+
+Suggested so far, nothing decided:
+- Don't just sell copies. A fixed bonus is worth nothing after about boss 5 (see the joker table below): Class Clown with 4 more copies is only +25 mult, for $70. Design each level, with ×mult or exp in the later ones.
+- Its own place, outside the joker slots. Otherwise it hurts Hermit's and Power Deck most.
+- At most one level per shop, so late money can't buy everything at once.
+- Prices of about $6, $12, $20 and $30.
+- Try it with Basic and Old Flame first, before designing all eight.
+
+Examples (first guesses, not simulated):
+
+| Deck | Start | Level 1 | Level 2 | Level 3 | Level 4 |
+|---|---|---|---|---|---|
+| Basic | +5 mult | +12 mult | also ×1.5 mult | ×2 mult | also +0.15 exp |
+| Commoners' | 2-10 give +5 chips | +15 chips | also +2 mult | +4 mult | also +0.01 exp each |
+| Merchant's | +1 mult per $5 | +2 mult | also $2 per boss | +4 mult | also +0.01 exp per $5, up to +0.2 |
+
+Open questions:
+- Do runs with the same deck start to feel alike? Perhaps the last level is a choice between two effects.
+- How much steeper do the targets have to be, now that every run gets stronger?
+- Does it count as a joker for Crowd Pleaser, Mirror and The Hush?
+- What happens to Old Flame's Slow Burn: does it move out of the joker slots, and can it still get copies?
+
 ## Not built yet
 Prices and shop:
 - The reroll price never resets, it keeps going up through the whole run.
