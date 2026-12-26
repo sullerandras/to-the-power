@@ -222,7 +222,7 @@ test('numbers go past 1e308', () => {
 test('every joker works in every trigger without breaking the run', () => {
   for (const j of BX.JOKERS) {
     const S = run([j.id]);
-    BX.fire(S, 'discard', { count: 3 }); BX.fire(S, 'boss');
+    BX.fire(S, 'discard', { count: 3 }); BX.fire(S, 'boss', { retriggers: 2 });
     const r = BX.scoreHand(S, cs('As Ks Qs Js 10s'), cs('Qh 2c'));
     assert.ok(r.score.m > 0 && Number.isFinite(r.score.m), j.id);
     assert.ok(!BX.jokerText(j).includes('{'), j.id);
@@ -446,6 +446,15 @@ test('jokers you have come up again more often, except those that are only on or
   const count = { clown: 0, pebble: 0, shortcut: 0 }, S = shopWith(1e9, ['clown', 'shortcut']);
   for (let i = 0; i < 4000; i++) { S.rerolls = 0; BX.reroll(S); const ids = S.shop.filter(o => o.t === 'joker').map(o => o.id); assert.notEqual(ids[0], ids[1]); ids.forEach(id => { if (id in count) count[id]++; }); }
   assert.equal(count.shortcut, 0); assert.ok(count.clown > 2.5 * count.pebble, JSON.stringify(count));
+});
+test('Ouroboros grows only by the retriggers of the play that beats the boss', () => {
+  const S = deal(run(['echo', 'ouroboros']), cs('9s 9h 8s 8h 2c 3d 4s 6h')), [, j] = S.jokers; j.v = 0.1;
+  const ids = n => S.hand.slice(0, n);
+  assert.equal(BX.play(S, ids(2)).exp, '1.1'); assert.equal(S.phase, 'play'); assert.equal(j.v, 0.1);   // no win: no growth
+  S.target = B.of(1);
+  const res = BX.play(S, ids(2));
+  assert.equal(S.phase, 'won'); assert.equal(res.retriggers, 2);
+  assert.equal(res.exp, '1.1'); assert.equal(j.v, 0.12);   // grows after the winning play has scored
 });
 test('jokers that depend on the run say what they add now, and add exactly that', () => {
   for (const [id, k, base] of [['crowd', 'mult', 2], ['shark', 'mult', 2], ['hoarder', 'chips', 28]]) {

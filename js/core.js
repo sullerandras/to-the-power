@@ -236,7 +236,7 @@
     const m = BX.mods(S), boss = BX.boss(S), ev = BX.evaluate(played, m);
     const parts = BX.handParts(S, ev), lv = Math.max(...parts.map(p => p.lv));   // jokers use the highest level
     const steps = [];
-    let chips = B.of(0), mult = B.of(0), exp = 1, money = 0;
+    let chips = B.of(0), mult = B.of(0), exp = 1, money = 0, retriggers = 0;
 
     // b and t are the values before and after; they are formatted only when steps are kept.
     const text = v => (typeof v === 'object' ? B.fmt(v) : typeof v === 'number' ? num(v) : v);
@@ -290,7 +290,7 @@
         if (fx.on === 'retrigger' && passes(fx.if, x)) times += value(fx.do.times, x) * n;
       }));
       for (let t = 0; t < times; t++) {   // $ badges (no longer sold, but in older runs) pay only the first time
-        if (t) { step(who, 'note', `retrigger ${t}`, '', ''); fire('retriggered', { card, index }); }
+        if (t) { retriggers++; step(who, 'note', `retrigger ${t}`, '', ''); }
         if (up.grow && !dry) up.chips = (up.chips || 0) + up.grow;
         apply({ chips: BX.rankChips(card.r) + (up.chips || 0), mult: up.mult, xmult: up.xmult, exp: up.exp, money: t ? 0 : up.money }, {}, who);
         fire('card', { card, index, trigger: t });
@@ -312,6 +312,6 @@
       h.lv += n;
       step({ id: c.id, name: `${BX.cardName(c)} (in hand), ${BX.HANDS[t].name}` }, 'grow', `+${n} level${n > 1 ? 's' : ''}`, b, h.lv);
     });
-    return { type: ev.type, names: ev.names, lv, ev, steps, score, repeated, money, chips: dry ? '' : B.fmt(chips), mult: dry ? '' : B.fmt(mult), exp: dry ? '' : num(exp) };
+    return { type: ev.type, names: ev.names, lv, ev, steps, score, repeated, money, retriggers, chips: dry ? '' : B.fmt(chips), mult: dry ? '' : B.fmt(mult), exp: dry ? '' : num(exp) };
   };
 })(globalThis.BX = globalThis.BX || {});

@@ -3,12 +3,11 @@
    fx: list of { on, if, do }
      on:  play         before cards score
           card         for each scoring card (each retrigger too)
-          retriggered  each time a card is retriggered
           held         for each card left in hand
           hand         after all cards
           retrigger    asks "how many extra times?"  do: { times }
           discard      cards were discarded
-          boss         boss beaten
+          boss         boss beaten; x.retriggers is how many times cards were retriggered in the winning play
      if:  see CONDITIONS in core.js; use test: x => ... for anything unusual
      do:  chips, mult, xmult, exp, money, grow (adds to the joker's own stored value v)
           Each can be a number, 'v' (the stored value) or a function of x.
@@ -97,7 +96,7 @@
 
   const legendary = [
     { id: 'theorem', name: 'The Theorem', text: '+0.3 exp', fx: [{ on: 'hand', do: { exp: 0.3 } }] },
-    { id: 'ouroboros', name: 'Ouroboros', text: 'Gains +0.005 exp each time a card is retriggered while you have it', shopText: '+0.1 exp. Gains +0.005 more each time a card is retriggered while you have it', v: 0.1, fx: [{ on: 'retriggered', do: { grow: 0.005 } }, { on: 'hand', do: { exp: 'v' } }] },
+    { id: 'ouroboros', name: 'Ouroboros', text: 'When you beat a boss, gains +0.01 exp for each time a card was retriggered in the winning play', shopText: '+0.1 exp. When you beat a boss, gains +0.01 more for each time a card was retriggered in the winning play', v: 0.1, fx: [{ on: 'boss', do: { grow: x => 0.01 * x.retriggers } }, { on: 'hand', do: { exp: 'v' } }] },
     { id: 'infinity', name: 'Infinity', text: 'Gains +0.05 exp each time you beat a boss in one play while you have it', shopText: '+0.1 exp. Gains +0.05 more each time you beat a boss in one play while you have it', v: 0.1, fx: [{ on: 'boss', if: { test: x => x.S.playsUsed === 1 }, do: { grow: 0.05 } }, { on: 'hand', do: { exp: 'v' } }] },
     { id: 'professor', name: 'The Professor', text: '+0.1 exp, and +0.02 more for each level of the played hand type with the highest level', fx: [{ on: 'hand', do: { exp: x => 0.1 + 0.02 * x.lv } }] },
     { id: 'polymath', name: 'Polymath', text: 'Each scoring card with 2 or more kinds of upgrade gives +0.08 exp', fx: [{ on: 'card', if: { test: x => kinds(x.card) >= 2 }, do: { exp: 0.08 } }] },

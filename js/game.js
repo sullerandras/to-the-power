@@ -132,7 +132,7 @@
     S.hand = held.filter(c => !gone.includes(c)).map(c => c.id);
     if (won) {
       entry.state = 'won';
-      win(S);
+      win(S, res);
     } else {
       if (boss.drop) BX.shuffle(S, S.hand.slice()).slice(0, boss.drop).forEach(id => { S.hand = S.hand.filter(h => h !== id); });
       refill(S);
@@ -151,14 +151,14 @@
     return true;
   };
 
-  function win(S) {
+  function win(S, { retriggers }) {
     const lines = [{ name: `Boss ${S.boss.n} beaten`, money: RULES.reward + Math.floor(S.boss.n / RULES.rewardEvery) }];
     if (S.plays) lines.push({ name: `Plays left: ${S.plays}`, money: S.plays });
     const interestMax = Math.max(0, RULES.interestMax + (BX.mods(S).interestMax || 0));
     const interest = Math.min(interestMax, Math.max(0, Math.floor(S.money / RULES.interestPer)));
     if (interest) lines.push({ name: `Interest ($1 per $${RULES.interestPer}, up to $${interestMax})`, money: interest });
     lines.forEach(l => { S.money += l.money; });
-    lines.push(...BX.fire(S, 'boss'));
+    lines.push(...BX.fire(S, 'boss', { retriggers }));
     S.reward = lines;
     S.phase = 'won';
   }
