@@ -11,7 +11,23 @@ const c = (x, y, r, f, o = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${
 const el = (x, y, a, b, f, o = '') => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}" ${o}/>`;
 const r = (x, y, w, h, f, rx = 0, o = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" ${o}/>`;
 const g = (x, y, s, rot, inner) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">${inner}</g>`;
-const t = (x, y, size, txt, f = K, o = '') => `<text x="${x}" y="${y}" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="${size}" text-anchor="middle" fill="${f}" ${o}>${txt}</text>`;
+/* Text is drawn as shapes, so that it looks the same whatever fonts a device has. x is the middle, y the baseline.
+   ^ raises the next letter. squeeze narrows the text. */
+const GLYPHS = require('./glyphs.json');
+const t = (x, y, size, txt, f = K, { italic = false, squeeze = 1 } = {}) => {
+  let w = 0, up = false;
+  const shapes = [];
+  for (const ch of txt) {
+    if (ch === '^') { up = true; continue; }
+    const from = (italic ? ['italic', 'bold', 'symbol'] : ['bold', 'italic', 'symbol']).find(k => GLYPHS[k][ch]);
+    if (!from) throw new Error(`No shape for "${ch}": add it to tools/make-glyphs.py`);
+    const { w: width, d } = GLYPHS[from][ch], s = up ? 0.6 : 1;
+    shapes.push(`<path transform="translate(${w} ${up ? -330 : 0}) scale(${s})" d="${d}"/>`);
+    w += width * s; up = false;
+  }
+  const k = size * 1.06 / 1000, n = v => +v.toFixed(4);
+  return `<g transform="translate(${n(x - w * k * squeeze / 2)} ${y}) scale(${n(k * squeeze)} ${n(k)})" fill="${f}">${shapes.join('')}</g>`;
+};
 const many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
 
 /* Suit symbols, centred on 0,0 and about 100 wide. */
@@ -49,7 +65,7 @@ function royal(rank, s) {
 }
 function playingCard(rank, s) {
   const col = SUIT_COLOR[s], name = BX.rankName(rank);
-  const corner = t(38, 62, name === '10' ? 54 : 62, name, col, name === '10' ? 'letter-spacing="-5"' : '') + suit(s, 38, 92, 38);
+  const corner = t(38, 62, 62, name, col, { squeeze: name === '10' ? 0.85 : 1 }) + suit(s, 38, 92, 38);
   let mid;
   if (rank === 14) mid = suit(s, 125, 175, 130);
   else if (rank > 10) {
@@ -69,7 +85,7 @@ const coin = (x, y, q = 22) => c(x, y, q, G, `stroke="#b97f12" stroke-width="4"`
 const star = (x, y, q, f = G) => g(x, y, q / 50, 0, p('M0-50L14-17L50-15L22 8L32 44L0 24L-32 44L-22 8L-50-15L-14-17Z', f));
 const crown = (x, y, s, f = G) => g(x, y, s, 0, p('M-40 26L-46-22L-20 0L0-34L20 0L46-22L40 26Z', f) + r(-40, 30, 80, 10, f, 3));
 const flame = (x, y, s) => g(x, y, s, 0, p('M0 50C-34 50-42 22-30-4C-26 8-18 10-14 6C-22-24 0-44 8-58C8-34 40-18 36 16C34 38 20 50 0 50Z', R) + p('M0 50C-16 50-20 34-12 20C-6 26-2 22 2 6C12 18 20 28 16 38C13 46 8 50 0 50Z', G));
-const power = (base, exp, f = W) => t(84, 142, 100, base, f, 'font-style="italic"') + t(138, 84, 54, exp, G);
+const power = (base, exp, f = W) => t(84, 142, 100, base, f, { italic: true }) + t(138, 84, 54, exp, G);
 
 const JOKERS = {
   clown: [R, g(100, 116, 1.05, 0, cap(B, N) + face(W) + c(0, 4, 8, R))],
@@ -119,9 +135,9 @@ const JOKERS = {
   finale: ['#1e2747', many(10, i => g(100, 92, 1, i * 36, line('M0-22V-62', [G, R, B, P, N][i % 5], 6) + c(0, -74, 5, [G, R, B, P, N][i % 5]))) + star(100, 92, 16, W) + line('M100 122V176', G, 4)],
   purist: ['#f4ead2', many(5, i => mini(44 + i * 28, 108 - Math.abs(2 - i) * -6, (i - 2) * 7, i % 4, 0.82))],
   theorem: ['#1d5943', power('e', 'iπ') + line('M30 164H170', W, 4) + star(40, 44, 10) + star(168, 130, 8)],
-  ouroboros: ['#2c1d3f', line('M118 46A62 62 0 1 1 82 46', N, 22) + line('M118 46A62 62 0 1 1 82 46', '#8fd6a9', 5).replace('/>', ' stroke-dasharray="4 16"/>') + p('M74 28L112 34C122 44 118 62 104 66L80 62Z', N) + c(98, 44, 5, G) + t(100, 124, 46, '↻', G)],
+  ouroboros: ['#2c1d3f', line('M118 46A62 62 0 1 1 82 46', N, 22) + line('M118 46A62 62 0 1 1 82 46', '#8fd6a9', 5).replace('/>', ' stroke-dasharray="4 16"/>') + p('M74 28L112 34C122 44 118 62 104 66L80 62Z', N) + c(98, 44, 5, G) + `<g stroke="${G}" stroke-width="60">${t(100, 117, 46, '↻', G)}</g>`],
   infinity: ['#101a3a', line('M100 104C76 66 30 66 30 104C30 142 76 142 100 104C124 66 170 66 170 104C170 142 124 142 100 104Z', G, 15) + star(50, 40, 7, W) + star(150, 166, 7, W) + star(140, 36, 5, W) + star(60, 168, 5, W)],
-  professor: ['#6b3d1f', r(34, 40, 132, 96, '#234f3d', 4, `stroke="${G}" stroke-width="6"`) + t(100, 104, 44, 'c·mˣ', W, 'font-style="italic"') + c(100, 150, 25, S) + p('M72 146C66 118 88 122 100 126C112 122 134 118 128 146C118 134 82 134 72 146Z', W) + c(90, 152, 8, 'none', `stroke="${K}" stroke-width="3"`) + c(110, 152, 8, 'none', `stroke="${K}" stroke-width="3"`)],
+  professor: ['#6b3d1f', r(34, 40, 132, 96, '#234f3d', 4, `stroke="${G}" stroke-width="6"`) + t(100, 104, 44, 'c·m^x', W, { italic: true }) + c(100, 150, 25, S) + p('M72 146C66 118 88 122 100 126C112 122 134 118 128 146C118 134 82 134 72 146Z', W) + c(90, 152, 8, 'none', `stroke="${K}" stroke-width="3"`) + c(110, 152, 8, 'none', `stroke="${K}" stroke-width="3"`)],
   polymath: ['#3c1f52', c(100, 104, 20, G) + [0, 60, 120].map(a => el(100, 104, 74, 27, 'none', `stroke="${W}" stroke-width="5" transform="rotate(${a} 100 104)"`)).join('') + c(174, 104, 9, R) + c(63, 40, 9, B) + c(63, 168, 9, N)],
 };
 const FRAME = { common: '#7f93a8', uncommon: '#3f9d6d', rare: '#d0483a', legendary: '#f2b632' };
@@ -146,7 +162,7 @@ const BOSSES = {
   parrot: ['#1c5a50', p('M54 160C46 80 80 44 108 44C140 46 150 76 144 96C142 140 110 162 54 160Z', R) + p('M126 72C162 74 166 104 146 116C146 100 138 94 124 94Z', G) + c(112, 76, 13, W) + c(114, 76, 6, K) + p('M58 156C66 118 90 108 108 112C108 140 86 156 58 156Z', B)],
   axe: ['#30343c', line('M70 170L122 46', D, 13) + p('M104 40C140 24 172 52 168 98C150 82 126 82 96 88Z', E) + line('M168 98C172 52 140 24 104 40', W, 4)],
   hush: ['#2b2b52', c(100, 100, 58, S) + eyes(K) + r(91, 104, 18, 68, '#e2b088', 9, `stroke="${K}" stroke-width="3"`) + line('M78 126H122', R, 6)],
-  leveller: ['#103a3c', t(84, 136, 88, 'x', W, 'font-style="italic"') + t(134, 82, 46, 'n', G) + line('M112 92L158 44', R, 10)],
+  leveller: ['#103a3c', t(84, 136, 88, 'x', W, { italic: true }) + t(134, 82, 46, 'n', G) + line('M112 92L158 44', R, 10)],
 };
 const bossBadge = ([bg, art]) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">${c(100, 100, 94, bg, 'stroke="#e9dfc6" stroke-width="6"')}${art}</svg>`;
 
