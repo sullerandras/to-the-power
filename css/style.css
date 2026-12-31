@@ -166,6 +166,16 @@ details details { margin-left: 8px; border-color: #2c434f; }
 .hands { width: 100%; border-collapse: collapse; }
 .hands td { padding: 6px 2px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .hands td:last-child { text-align: right; white-space: nowrap; }
+.tally { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin-bottom: 6px; text-align: center; }
+.tally.suits { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tally div { background: #16242d; border-radius: 6px; padding: 2px 0; line-height: 1.25; white-space: nowrap; }
+.tally span { display: block; font-size: 13px; } .tally span[class=""] { color: var(--dim); }
+.tally.suits span { font-size: 17px; }
+.tally small { font-size: 11px; font-weight: 400; color: var(--dim); }
+.tally .none { opacity: .5; }
+.decksort { display: flex; align-items: center; gap: 6px; margin: 10px 0; }
+.decksort button { padding: 4px 12px; }
+.decksort [aria-pressed=true] { background: var(--text); color: #16242d; }
 .deck { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 .deck .card { width: auto; cursor: default; }
 .deck .gone img { opacity: .3; }

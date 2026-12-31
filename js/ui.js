@@ -4,7 +4,7 @@
   const { B, RULES, sound } = BX, $ = id => document.getElementById(id);
   const SAVE = 'to-the-power.run', PREFS = 'to-the-power.prefs';
   const V = { sel: new Set(), anim: null, tab: 'log', open: new Set(), picks: new Set(), all: false, confirm: null, last: null, joker: null, decks: false, unlocked: null };
-  let prefs = { speed: 'normal', volume: 'normal', best: 0, bestHand: null, decks: {} }, S;   // decks: most bosses beaten with each
+  let prefs = { speed: 'normal', volume: 'normal', best: 0, bestHand: null, decks: {}, deckSort: 'suit' }, S;   // decks: most bosses beaten with each
 
   /* ---------- Saving ---------- */
   const load = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -255,14 +255,27 @@
       }).join('')}</table>`;
     } else {
       const inDraw = new Set(S.phase === 'play' ? S.draw : S.deck.map(c => c.id));
-      body = `<p><b>${BX.deckOf(S).name}</b><br>${BX.deckOf(S).text}</p><p class="dim" style="margin-bottom:10px">${S.phase === 'play' ? 'Faded cards are no longer in the draw pile.' : `${S.deck.length} cards`}</p>
+      body = `<p><b>${BX.deckOf(S).name}</b><br>${BX.deckOf(S).text}</p><p class="dim" style="margin-bottom:10px">${S.phase === 'play' ? `${S.draw.length} of ${S.deck.length} cards are left in the draw pile. The others are faded.` : `${S.deck.length} cards`}</p>
+        ${tallyHTML(inDraw)}
+        <div class="decksort"><span class="dim">Sort by</span>${['suit', 'rank'].map(by => `<button data-act="deckSort" data-by="${by}" aria-pressed="${prefs.deckSort === by}">${by === 'suit' ? 'Suit' : 'Rank'}</button>`).join('')}</div>
         <div class="deck">${sortedDeck().map(c => cardHTML(c, { cls: inDraw.has(c.id) ? '' : 'gone' })).join('')}</div>`;
     }
     const top = $('right').scrollTop;
     $('right').innerHTML = `<div class="tabs" role="tablist">${tab('log', 'Score log')}${tab('hands', 'Hands')}${tab('deck', 'Deck')}<button class="compact" data-act="menu" aria-label="Close menu">✕</button></div>${body}${footHTML()}`;
     $('right').scrollTop = top;
   }
-  const sortedDeck = () => S.deck.slice().sort((a, b) => a.s - b.s || b.r - a.r || a.id - b.id);
+  const sortedDeck = () => S.deck.slice().sort((a, b) => (prefs.deckSort === 'rank' ? b.r - a.r || a.s - b.s : a.s - b.s || b.r - a.r) || a.id - b.id);
+  // How many cards of each suit and rank: during a boss those left in the draw pile, out of all in the deck.
+  function tallyHTML(inDraw) {
+    const cell = (label, name, test, cls = '') => {
+      const all = S.deck.filter(test), left = all.filter(c => inDraw.has(c.id)).length, play = S.phase === 'play';
+      const text = `${name}: ${play ? `${left} left of ${all.length}` : all.length}`;
+      return `<div class="${left ? '' : 'none'}" role="img" title="${text}" aria-label="${text}"><span class="${cls}">${label}</span><b>${left}${play ? `<small>/${all.length}</small>` : ''}</b></div>`;
+    };
+    const ranks = [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2];
+    return `<div class="tally suits">${BX.SUITS.map((s, i) => cell(s, BX.SUIT_NAMES[i], c => c.s === i, `suit${i}`)).join('')}</div>
+        <div class="tally">${ranks.map(r => cell(BX.rankName(r), BX.rankName(r), c => c.r === r)).join('')}${S.deck.some(c => c.gold) ? cell('$', 'Gold cards', c => c.gold, 'money') : ''}</div>`;
+  }
 
   function drawModal() {
     const p = S.dealt, at = jokerAt(V.joker);
@@ -388,6 +401,7 @@
     play, skip() { V.anim.skip = true; if (V.anim.wake) V.anim.wake(); return false; },
     discard() { if (BX.discard(S, [...V.sel])) { V.sel.clear(); sound('discard'); } },
     sort(d) { BX.sortHand(S, d.by); sound('shuffle'); },
+    deckSort(d) { prefs.deckSort = d.by; },
     left(d) { const i = jokerAt(d.uid); reorder('jokers', i, i - 1); },
     right(d) { const i = jokerAt(d.uid); reorder('jokers', i, i + 1); },
     sell(d) { if (V.confirm === d.uid) { BX.sell(S, d.uid); sound('sell'); V.confirm = V.joker = null; } else V.confirm = d.uid; },
